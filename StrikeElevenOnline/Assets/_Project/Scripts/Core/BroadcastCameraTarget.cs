@@ -1,0 +1,46 @@
+using StrikeEleven.Config;
+using UnityEngine;
+
+namespace StrikeEleven.Core
+{
+    public class BroadcastCameraTarget : MonoBehaviour
+    {
+        [SerializeField] private Transform _primaryTarget;
+        [SerializeField] private Transform _secondaryTarget;
+        [SerializeField] private PitchConfigSO _pitch;
+        [SerializeField, Range(0f, 1f)] private float _primaryWeight = 0.78f;
+        [SerializeField] private float _smoothSpeed = 8f;
+
+        public Transform PrimaryTarget => _primaryTarget;
+        public Transform SecondaryTarget => _secondaryTarget;
+
+        public void Configure(Transform primaryTarget, Transform secondaryTarget, PitchConfigSO pitch)
+        {
+            _primaryTarget = primaryTarget;
+            _secondaryTarget = secondaryTarget;
+            _pitch = pitch;
+        }
+
+        public void SetSecondaryTarget(Transform secondaryTarget)
+        {
+            _secondaryTarget = secondaryTarget;
+        }
+
+        private void LateUpdate()
+        {
+            if (_primaryTarget == null || _pitch == null) return;
+
+            Vector3 focus = _primaryTarget.position;
+            if (_secondaryTarget != null)
+            {
+                focus = Vector3.Lerp(_secondaryTarget.position, _primaryTarget.position, _primaryWeight);
+            }
+
+            focus.x = Mathf.Clamp(focus.x, -_pitch.HalfLength + 4f, _pitch.HalfLength - 4f);
+            focus.z = Mathf.Clamp(focus.z, -_pitch.HalfWidth + 4.5f, _pitch.HalfWidth - 4.5f);
+            focus.y = 0.5f;
+
+            transform.position = Vector3.Lerp(transform.position, focus, Time.deltaTime * _smoothSpeed);
+        }
+    }
+}

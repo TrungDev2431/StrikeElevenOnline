@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfcf41fe4fc31214e98b47a0a40b53e5, type: 3}
+  m_Name: BallPhysicsConfig
+  m_EditorClassIdentifier: 
+  Radius: 0.22
+  Mass: 0.45
+  GroundDamping: 1.35
+  AirDamping: 0.28
+  AngularDamping: 1.1
+  GroundCheckHeight: 0.3
+  MagnusCoefficient: 0.085
+  MaxSpeed: 32
+  MaxSpinRadPerSec: 28
+  DribbleOffsetForward: 0.85
+  DribbleSpringStiffness: 58
+  DribbleSpringDamping: 9.5
+  DribbleMaxStretch: 2.1
+  KickImmunitySeconds: 0.25
+  TackleStealImmunitySeconds: 0.35
+  MinPassSpeed: 10.5
+  MaxPassSpeed: 20.5
+  MinThroughSpeed: 12.5
+  MaxThroughSpeed: 23.5
+  MinShotSpeed: 18.5
+  MaxShotSpeed: 31
+  FinesseSpeedMultiplier: 0.89
+  FinesseSpinRadPerSec: 22
+  TrailMinSpeed: 13.5

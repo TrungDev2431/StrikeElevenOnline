@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fa77b84bbefeca4886765303629efce, type: 3}
+  m_Name: PlayerStats
+  m_EditorClassIdentifier: 
+  MoveSpeed: 6.2
+  SprintSpeed: 8.9
+  CarrySpeedMultiplier: 0.91
+  Acceleration: 28
+  Deceleration: 24
+  TurnSpeedDeg: 760
+  MaxStamina: 100
+  SprintDrainPerSec: 25
+  RegenPerSec: 16
+  ExhaustedRecoverThreshold: 22
+  TackleSpeed: 12.5
+  TackleDuration: 0.28
+  TackleCooldown: 0.85
+  TackleRadius: 1.4
+  StunDuration: 0.55
+  DribblePickupRadius: 1.15
+  ControlMaxBallHeight: 1.65
+  MaxChargeTime: 0.85
+  PostSwitchGraceSeconds: 0.15
+  GkMoveSpeed: 6.6
+  GkDiveImpulse: 11.8
+  GkDiveCooldown: 1.05
+  GkCatchRadius: 1.5
+  GkHoldDuration: 1.2
