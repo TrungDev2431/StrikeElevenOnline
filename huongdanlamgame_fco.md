@@ -12,7 +12,8 @@
 - [x] **Giai đoạn 3** — `PlayerInputBrain`, `TeamManager` anti-clumping, `OutfieldAIBrain`, `GoalkeeperAI`, 14/14 EditMode tests (`feat/phase-3-ai`, commit `cbb46f7`)
 - [x] **Giai đoạn 4** — `GoalTrigger`, `ProceduralSfxFactory`, `MatchManager`, `MatchHUD`, `StrikeElevenSceneBuilder` full 5v5 (`feat/phase-4-match-loop`, commit `3972c58`)
 - [x] **Giai đoạn 5** — Sửa serialization runtime + TMP Essentials sync import, `14/14` EditMode, `5/5` PlayMode, build Windows x64 `StrikeElevenOnline.exe` (`0 Errors`, `0 Warnings`, `101.4 MB`), `CI Guard PASSED` (`feat/phase-5-tests-build`)
-- [ ] **Giai đoạn 6 (Post-MVP)** — Model 3D Blender/CC0, Animation Mixamo, Online Multiplayer & UGS
+- [x] **Giai đoạn 6A (Post-MVP — Đồ họa & Gameplay)** — Sân vận động 4 phía + khán giả ăn mừng + đèn pha/LED, cầu thủ 10 khớp procedural animation, texture bóng/lưới PNG, `A` Lob/`Q+W` Loft/`C` Jockey/`ESC` Pause/`Space` Skip Replay, Minimap Radar, Instant Goal Replay, Local Career JSON, Title/Online/Pause shell, `18/18` EditMode, `5/5` PlayMode (`feat/phase-6a-stadium-gameplay`)
+- [ ] **Giai đoạn 6B (Post-MVP — Online 1v1 NGO)** — Tích hợp `com.unity.netcode.gameobjects@2.14.0` (Host/Join 1v1 Listen Server), `NETWORKING.md`, PlayMode test & Windows x64 build (`feat/phase-6b-online-ngo`)
 
 ---
 

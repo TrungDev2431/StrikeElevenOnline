@@ -6,32 +6,39 @@ namespace StrikeEleven.Player
 {
     public class PlayerInputBrain : MonoBehaviour, IPlayerBrain
     {
-        [Tooltip("false = Chuan FC Online PC (Arrow di chuyen, S/W/D/Z+D/Q/E hanh dong). true = WASD di chuyen, J/I/K/L hanh dong.")]
+        [Tooltip("false = Chuan FC Online PC (Arrow di chuyen, A/S/W/D/Z+D/Q+W/Q/E/C hanh dong). true = WASD di chuyen, U/J/I/K/L/O hanh dong.")]
         [SerializeField] private bool _useWasdMovement = false;
 
-        private enum ChargeAction
+        public enum ChargeAction : byte
         {
             None = 0,
             GroundPass = 1,
             ThroughBall = 2,
             Shot = 3,
-            FinesseShot = 4
+            FinesseShot = 4,
+            LobPass = 5,
+            LoftedThroughBall = 6
         }
 
         private InputActionMap _actionMap;
         private InputAction _moveAction;
         private InputAction _sprintAction;
+        private InputAction _jockeyAction;
         private InputAction _switchOrRunAction;
         private InputAction _passAction;
         private InputAction _throughAction;
+        private InputAction _lobAction;
         private InputAction _shootAction;
         private InputAction _finesseAction;
+        private InputAction _pauseAction;
+        private InputAction _skipReplayAction;
 
         private PlayerAgent _agent;
         private ChargeAction _activeCharge = ChargeAction.None;
         private float _chargeTimer;
         private float _switchGraceTimer;
         private Vector3 _lastAimDir = Vector3.right;
+        private bool _qUsedForLoft;
 
         public bool IsHumanControlled => true;
         public bool IsCharging => _activeCharge != ChargeAction.None;
@@ -44,6 +51,8 @@ namespace StrikeEleven.Player
             }
         }
         public bool IsFinesseModifierHeld => _finesseAction != null && _finesseAction.IsPressed();
+        public bool IsPausePressedThisFrame => _pauseAction != null && _pauseAction.WasPressedThisFrame();
+        public bool IsSkipReplayPressedThisFrame => _skipReplayAction != null && _skipReplayAction.WasPressedThisFrame();
 
         private void Awake()
         {
@@ -85,7 +94,9 @@ namespace StrikeEleven.Player
                     .With("Right", "<Keyboard>/rightArrow");
 
                 _sprintAction = _actionMap.AddAction("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
+                _jockeyAction = _actionMap.AddAction("Jockey", InputActionType.Button, "<Keyboard>/o");
                 _switchOrRunAction = _actionMap.AddAction("SwitchOrRun", InputActionType.Button, "<Keyboard>/q");
+                _lobAction = _actionMap.AddAction("Lob", InputActionType.Button, "<Keyboard>/u");
                 _passAction = _actionMap.AddAction("Pass", InputActionType.Button, "<Keyboard>/j");
                 _throughAction = _actionMap.AddAction("Through", InputActionType.Button, "<Keyboard>/i");
                 _shootAction = _actionMap.AddAction("Shoot", InputActionType.Button, "<Keyboard>/k");
@@ -103,15 +114,37 @@ namespace StrikeEleven.Player
                 _sprintAction.AddBinding("<Keyboard>/e");
                 _sprintAction.AddBinding("<Keyboard>/leftShift");
 
+                _jockeyAction = _actionMap.AddAction("Jockey", InputActionType.Button, "<Keyboard>/c");
                 _switchOrRunAction = _actionMap.AddAction("SwitchOrRun", InputActionType.Button, "<Keyboard>/q");
+                _lobAction = _actionMap.AddAction("Lob", InputActionType.Button, "<Keyboard>/a");
                 _passAction = _actionMap.AddAction("Pass", InputActionType.Button, "<Keyboard>/s");
                 _throughAction = _actionMap.AddAction("Through", InputActionType.Button, "<Keyboard>/w");
                 _shootAction = _actionMap.AddAction("Shoot", InputActionType.Button, "<Keyboard>/d");
                 _finesseAction = _actionMap.AddAction("Finesse", InputActionType.Button, "<Keyboard>/z");
             }
 
+            _pauseAction = _actionMap.AddAction("Pause", InputActionType.Button, "<Keyboard>/escape");
+            _skipReplayAction = _actionMap.AddAction("SkipReplay", InputActionType.Button);
+            _skipReplayAction.AddBinding("<Keyboard>/space");
+            _skipReplayAction.AddBinding("<Keyboard>/enter");
+
             _actionMap.Enable();
         }
+
+        public Vector2 ReadMoveInput() => _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
+        public bool IsSprintHeld() => _sprintAction != null && _sprintAction.IsPressed();
+        public bool IsJockeyHeld() => _jockeyAction != null && _jockeyAction.IsPressed();
+        public bool IsContainHeld() => _passAction != null && _passAction.IsPressed();
+        public bool WasSwitchPressed() => _switchOrRunAction != null && _switchOrRunAction.WasPressedThisFrame();
+        public bool WasShootPressed() => _shootAction != null && _shootAction.WasPressedThisFrame();
+        public bool IsPassHeld() => _passAction != null && _passAction.IsPressed();
+        public bool WasPassPressed() => _passAction != null && _passAction.WasPressedThisFrame();
+        public bool IsThroughHeld() => _throughAction != null && _throughAction.IsPressed();
+        public bool WasThroughPressed() => _throughAction != null && _throughAction.WasPressedThisFrame();
+        public bool IsLobHeld() => _lobAction != null && _lobAction.IsPressed();
+        public bool WasLobPressed() => _lobAction != null && _lobAction.WasPressedThisFrame();
+        public bool IsShootHeld() => _shootAction != null && _shootAction.IsPressed();
+        public bool IsSwitchHeld() => _switchOrRunAction != null && _switchOrRunAction.IsPressed();
 
         public void Bind(PlayerAgent agent)
         {
@@ -135,6 +168,7 @@ namespace StrikeEleven.Player
             CancelCharge();
             _switchGraceTimer = 0f;
             _lastAimDir = Vector3.right;
+            _qUsedForLoft = false;
         }
 
         public void Tick(float deltaTime)
@@ -148,6 +182,7 @@ namespace StrikeEleven.Player
 
             Vector2 moveInput = _moveAction.ReadValue<Vector2>();
             bool sprintHeld = _sprintAction.IsPressed();
+            bool jockeyHeld = _jockeyAction.IsPressed();
             bool hasBall = _agent.HasBall;
 
             Vector3 moveWorld = new Vector3(moveInput.x, 0f, moveInput.y);
@@ -160,18 +195,26 @@ namespace StrikeEleven.Player
                 _lastAimDir = new Vector3(_agent.transform.forward.x, 0f, _agent.transform.forward.z).normalized;
             }
 
-            if (_switchOrRunAction.WasPressedThisFrame())
+            if (_switchOrRunAction.WasReleasedThisFrame())
             {
-                if (hasBall)
+                if (hasBall && !_qUsedForLoft)
                 {
                     _agent.Actions.TriggerForwardRun(_lastAimDir);
                 }
-                else if (_agent.Team != null)
-                {
-                    _agent.Team.SwitchToBestDefender(_agent);
-                    return;
-                }
+                _qUsedForLoft = false;
             }
+
+            if (!hasBall && _switchOrRunAction.WasPressedThisFrame() && _agent.Team != null)
+            {
+                _agent.Team.SwitchToBestDefender(_agent);
+                return;
+            }
+
+            float jockeyMult = _agent.Ball != null && _agent.Ball.Config != null
+                ? _agent.Ball.Config.JockeySpeedMultiplier
+                : 0.72f;
+            Vector3 faceTarget = _agent.Ball != null ? _agent.Ball.Position : (_agent.transform.position + _lastAimDir);
+            _agent.Motor.SetJockey(jockeyHeld, faceTarget, jockeyMult);
 
             if (hasBall)
             {
@@ -195,6 +238,11 @@ namespace StrikeEleven.Player
                         _activeCharge = IsFinesseModifierHeld ? ChargeAction.FinesseShot : ChargeAction.Shot;
                         _chargeTimer = 0f;
                     }
+                    else if (_lobAction.WasPressedThisFrame())
+                    {
+                        _activeCharge = ChargeAction.LobPass;
+                        _chargeTimer = 0f;
+                    }
                     else if (_passAction.WasPressedThisFrame())
                     {
                         _activeCharge = ChargeAction.GroundPass;
@@ -202,7 +250,9 @@ namespace StrikeEleven.Player
                     }
                     else if (_throughAction.WasPressedThisFrame())
                     {
-                        _activeCharge = ChargeAction.ThroughBall;
+                        bool qHeld = _switchOrRunAction.IsPressed();
+                        _activeCharge = qHeld ? ChargeAction.LoftedThroughBall : ChargeAction.ThroughBall;
+                        if (qHeld) _qUsedForLoft = true;
                         _chargeTimer = 0f;
                     }
                 }
@@ -231,14 +281,9 @@ namespace StrikeEleven.Player
             {
                 Vector3 toBall = _agent.Ball.Position - _agent.transform.position;
                 toBall.y = 0f;
-                if (toBall.magnitude > 1.6f)
-                {
-                    finalMove = Vector3.Lerp(moveWorld, toBall.normalized, 0.72f);
-                }
-                else
-                {
-                    finalMove = moveWorld * 0.5f;
-                }
+                finalMove = toBall.magnitude > 1.6f
+                    ? Vector3.Lerp(moveWorld, toBall.normalized, 0.72f)
+                    : moveWorld * 0.5f;
             }
 
             if (_switchGraceTimer <= 0f && _shootAction.WasPressedThisFrame())
@@ -255,6 +300,8 @@ namespace StrikeEleven.Player
             {
                 ChargeAction.GroundPass => !_passAction.IsPressed(),
                 ChargeAction.ThroughBall => !_throughAction.IsPressed(),
+                ChargeAction.LoftedThroughBall => !_throughAction.IsPressed(),
+                ChargeAction.LobPass => !_lobAction.IsPressed(),
                 ChargeAction.Shot => !_shootAction.IsPressed(),
                 ChargeAction.FinesseShot => !_shootAction.IsPressed(),
                 _ => true
@@ -274,6 +321,12 @@ namespace StrikeEleven.Player
                     break;
                 case ChargeAction.ThroughBall:
                     _agent.Actions.ExecuteThroughBall(_lastAimDir, power01);
+                    break;
+                case ChargeAction.LoftedThroughBall:
+                    _agent.Actions.ExecuteLoftedThroughBall(_lastAimDir, power01);
+                    break;
+                case ChargeAction.LobPass:
+                    _agent.Actions.ExecuteLobPass(_lastAimDir, power01);
                     break;
                 case ChargeAction.Shot:
                     _agent.Actions.ExecutePowerShot(_lastAimDir, power01);

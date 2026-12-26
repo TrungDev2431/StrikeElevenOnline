@@ -18,6 +18,7 @@ namespace StrikeEleven.Core
         [SerializeField] private PitchConfigSO _pitch;
         [SerializeField] private PlayerStatsSO _stats;
         [SerializeField] private PlayerInputBrain _inputBrain;
+        private IPlayerBrain _customHumanBrain;
 
         public TeamSide Side => _side;
         public bool IsHumanTeam => _isHumanTeam;
@@ -25,6 +26,7 @@ namespace StrikeEleven.Core
         public IReadOnlyList<PlayerAgent> Players => _players;
         public PlayerAgent ActivePlayer { get; private set; }
         public PlayerInputBrain InputBrain => _inputBrain;
+        private IPlayerBrain ActiveHumanBrain => _customHumanBrain ?? _inputBrain;
         public PlayerAgent BallCarrier => _ball != null && _ball.CurrentOwner != null && _ball.CurrentOwner.TeamSide == _side
             ? _ball.CurrentOwner
             : null;
@@ -85,9 +87,40 @@ namespace StrikeEleven.Core
             }
         }
 
+        public void SetHumanMode(bool isHuman, IPlayerBrain customBrain = null)
+        {
+            _isHumanTeam = isHuman;
+            _customHumanBrain = isHuman ? customBrain : null;
+
+            if (!isHuman && ActivePlayer != null)
+            {
+                ActivePlayer.RestoreDefaultAIBrain();
+                ActivePlayer = null;
+            }
+            else if (isHuman && ActivePlayer == null)
+            {
+                PlayerAgent starter = FindByRole(PlayerRole.Forward) ?? (_players.Count > 0 ? _players[0] : null);
+                if (starter != null) ForceActivePlayer(starter);
+            }
+        }
+
+        public void SetCelebrating(bool celebrating)
+        {
+            for (int i = 0; i < _players.Count; i++)
+            {
+                if (_players[i] != null) _players[i].SetCelebrating(celebrating);
+            }
+        }
+
+        public int GetPlayerIndex(PlayerAgent agent)
+        {
+            return _players.IndexOf(agent);
+        }
+
         public void ForceActivePlayer(PlayerAgent target)
         {
-            if (!_isHumanTeam || target == null || _inputBrain == null) return;
+            IPlayerBrain humanBrain = ActiveHumanBrain;
+            if (!_isHumanTeam || target == null || humanBrain == null) return;
             if (ActivePlayer == target) return;
 
             if (ActivePlayer != null)
@@ -96,7 +129,7 @@ namespace StrikeEleven.Core
             }
 
             ActivePlayer = target;
-            ActivePlayer.SetBrain(_inputBrain);
+            ActivePlayer.SetBrain(humanBrain);
             OnActivePlayerChanged?.Invoke(ActivePlayer);
         }
 

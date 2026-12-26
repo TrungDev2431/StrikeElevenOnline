@@ -19,6 +19,7 @@ namespace StrikeEleven.Player
         [SerializeField] private GameObject _activeRing;
         [SerializeField] private GameObject _runBadge;
         [SerializeField] private Transform _visualRoot;
+        [SerializeField] private ArticulatedPlayerAnimator _animator;
 
         private PlayerMotor _motor;
         private BallActions _actions;
@@ -68,6 +69,24 @@ namespace StrikeEleven.Player
         {
             if (_motor == null) _motor = GetComponent<PlayerMotor>();
             if (_actions == null) _actions = GetComponent<BallActions>();
+            if (_animator == null) _animator = GetComponent<ArticulatedPlayerAnimator>();
+        }
+
+        public void TriggerKickAnim()
+        {
+            CacheComponents();
+            _animator?.TriggerKickAnim();
+        }
+
+        public void SetCelebrating(bool celebrating)
+        {
+            CacheComponents();
+            _animator?.SetCelebrating(celebrating);
+        }
+
+        public void SetActiveRingVisible(bool visible)
+        {
+            if (_activeRing != null) _activeRing.SetActive(visible);
         }
 
         public void Initialize(

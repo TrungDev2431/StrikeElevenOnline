@@ -33,6 +33,10 @@ namespace StrikeEleven.Config
         public float MaxPassSpeed = 20.5f;
         public float MinThroughSpeed = 12.5f;
         public float MaxThroughSpeed = 23.5f;
+        public float MinLobSpeed = 12.0f;
+        public float MaxLobSpeed = 20.0f;
+        public float LobUpwardRatio = 0.58f;
+        public float JockeySpeedMultiplier = 0.72f;
         public float MinShotSpeed = 18.5f;
         public float MaxShotSpeed = 31.0f;
         public float FinesseSpeedMultiplier = 0.89f;

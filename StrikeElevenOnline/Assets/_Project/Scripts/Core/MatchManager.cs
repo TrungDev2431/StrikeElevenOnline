@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using StrikeEleven.Ball;
 using StrikeEleven.Config;
+using StrikeEleven.Player;
 using StrikeEleven.UI;
 using Unity.Cinemachine;
 using UnityEngine;
@@ -19,11 +20,14 @@ namespace StrikeEleven.Core
         [SerializeField] private MatchHUD _hud;
         [SerializeField] private CinemachineImpulseSource _impulseSource;
         [SerializeField] private ParticleSystem _goalConfetti;
+        [SerializeField] private CrowdCelebrator _crowdCelebrator;
+        [SerializeField] private GoalReplayRecorder _replayRecorder;
         [SerializeField] private AudioSource _sfxSource;
         [SerializeField] private AudioClip _whistleClip;
         [SerializeField] private AudioClip _kickClip;
         [SerializeField] private AudioClip _postClip;
         [SerializeField] private AudioClip _goalCheerClip;
+        [SerializeField] private bool _startAtTitleMenu = true;
 
         public MatchState State { get; private set; } = MatchState.PreMatchCountdown;
         public int HomeScore { get; private set; }
@@ -31,21 +35,33 @@ namespace StrikeEleven.Core
         public int HomeShots { get; private set; }
         public int AwayShots { get; private set; }
         public float TimeRemaining { get; private set; }
+        public bool IsPaused { get; private set; }
+        public bool IsAtTitleMenu { get; private set; }
+        public bool IsClientProxyMode { get; set; }
+        public bool IsAudioMuted { get; private set; }
         public BallPhysics Ball => _ball;
         public TeamManager HomeTeam => _homeTeam;
         public TeamManager AwayTeam => _awayTeam;
+        public MatchHUD Hud => _hud;
+        public PitchConfigSO Pitch => _pitch;
+        public MatchRulesSO Rules => _rules;
+        public LocalCareerProfileData CareerProfile { get; private set; }
 
         private float _stateTimer;
         private bool _goalLocked;
+        private bool _matchExplicitlyStarted;
         private Coroutine _hitStopRoutine;
 
         public event Action<MatchState> OnStateChanged;
+        public event Action<TeamSide> OnGoalScoredEvent;
 
         private void Awake()
         {
             EnforceGoalTriggerCollisionMatrix();
             if (_impulseSource == null) _impulseSource = GetComponent<CinemachineImpulseSource>();
             EnsureProceduralAudioFallback();
+            CareerProfile = LocalCareerProfile.Load();
+            ApplyMute(CareerProfile.AudioMuted, save: false);
         }
 
         public void Configure(
@@ -57,7 +73,10 @@ namespace StrikeEleven.Core
             MatchHUD hud,
             CinemachineImpulseSource impulseSource,
             ParticleSystem goalConfetti,
-            AudioSource sfxSource)
+            AudioSource sfxSource,
+            CrowdCelebrator crowdCelebrator = null,
+            GoalReplayRecorder replayRecorder = null,
+            bool startAtTitleMenu = true)
         {
             _pitch = pitch;
             _rules = rules;
@@ -68,6 +87,9 @@ namespace StrikeEleven.Core
             _impulseSource = impulseSource;
             _goalConfetti = goalConfetti;
             _sfxSource = sfxSource;
+            _crowdCelebrator = crowdCelebrator;
+            _replayRecorder = replayRecorder;
+            _startAtTitleMenu = startAtTitleMenu;
         }
 
         private void EnsureProceduralAudioFallback()
@@ -99,17 +121,48 @@ namespace StrikeEleven.Core
 
         private void Start()
         {
-            StartNewMatch();
+            if (_matchExplicitlyStarted) return;
+            if (_startAtTitleMenu && !IsClientProxyMode)
+            {
+                OpenMainMenu();
+            }
+            else
+            {
+                StartNewMatch();
+            }
+        }
+
+        public void OpenMainMenu()
+        {
+            _matchExplicitlyStarted = true;
+            StopEffectsAndRestoreTime();
+            IsAtTitleMenu = true;
+            IsPaused = false;
+            HomeScore = 0;
+            AwayScore = 0;
+            HomeShots = 0;
+            AwayShots = 0;
+            TimeRemaining = _rules != null ? _rules.MatchDurationSeconds : 180f;
+            _goalLocked = false;
+            _homeTeam?.SetMatchPlayable(false);
+            _awayTeam?.SetMatchPlayable(false);
+            _replayRecorder?.EndReplay();
+            _replayRecorder?.SetRecording(false);
+            ResetPositionsAndBall();
+            _hud?.HideFullTime();
+            _hud?.HideGoalBanner();
+            _hud?.HideCountdown();
+            _hud?.HidePauseMenu();
+            _hud?.HideReplayBadge();
+            _hud?.ShowTitleMenu(CareerProfile);
         }
 
         public void StartNewMatch()
         {
-            if (_hitStopRoutine != null)
-            {
-                StopCoroutine(_hitStopRoutine);
-                _hitStopRoutine = null;
-            }
-            Time.timeScale = 1f;
+            _matchExplicitlyStarted = true;
+            StopEffectsAndRestoreTime();
+            IsAtTitleMenu = false;
+            IsPaused = false;
             HomeScore = 0;
             AwayScore = 0;
             HomeShots = 0;
@@ -117,17 +170,39 @@ namespace StrikeEleven.Core
             TimeRemaining = _rules != null ? _rules.MatchDurationSeconds : 180f;
             _goalLocked = false;
 
+            _crowdCelebrator?.SetCelebrating(false);
+            _homeTeam?.SetCelebrating(false);
+            _awayTeam?.SetCelebrating(false);
+            _replayRecorder?.EndReplay();
+            _replayRecorder?.Clear();
+
             ResetPositionsAndBall();
             SetState(MatchState.PreMatchCountdown, _rules != null ? _rules.CountdownSeconds : 2.5f);
+            _hud?.HideTitleMenu();
+            _hud?.HidePauseMenu();
             _hud?.HideFullTime();
             _hud?.HideGoalBanner();
+            _hud?.HideReplayBadge();
             _hud?.UpdateScoreAndClock(HomeScore, AwayScore, TimeRemaining);
         }
 
         public void ForcePlayingForImmediatePlay()
         {
+            _matchExplicitlyStarted = true;
+            StopEffectsAndRestoreTime();
+            IsAtTitleMenu = false;
+            IsPaused = false;
             _goalLocked = false;
+            if (TimeRemaining <= 0.1f) TimeRemaining = _rules != null ? _rules.MatchDurationSeconds : 180f;
+            _crowdCelebrator?.SetCelebrating(false);
+            _homeTeam?.SetCelebrating(false);
+            _awayTeam?.SetCelebrating(false);
+            _hud?.HideTitleMenu();
+            _hud?.HidePauseMenu();
+            _hud?.HideFullTime();
+            _hud?.HideGoalBanner();
             _hud?.HideCountdown();
+            _hud?.HideReplayBadge();
             SetState(MatchState.Playing, 0f);
         }
 
@@ -136,14 +211,60 @@ namespace StrikeEleven.Core
             StartNewMatch();
         }
 
+        public void TogglePause()
+        {
+            if (IsAtTitleMenu || State == MatchState.FullTime || IsClientProxyMode) return;
+            SetPaused(!IsPaused);
+        }
+
+        public void SetPaused(bool paused)
+        {
+            IsPaused = paused;
+            Time.timeScale = paused ? 0f : 1f;
+            if (paused) _hud?.ShowPauseMenu();
+            else _hud?.HidePauseMenu();
+        }
+
+        public void ToggleMute()
+        {
+            ApplyMute(!IsAudioMuted, save: true);
+        }
+
+        private void ApplyMute(bool muted, bool save)
+        {
+            IsAudioMuted = muted;
+            AudioListener.volume = muted ? 0f : 1f;
+            if (CareerProfile != null)
+            {
+                CareerProfile.AudioMuted = muted;
+                if (save) LocalCareerProfile.Save(CareerProfile);
+            }
+            _hud?.UpdateMuteLabel(muted);
+        }
+
         public void ReportGoalScored(TeamSide scoringTeam)
         {
+            if (IsClientProxyMode || IsAtTitleMenu) return;
             if (_goalLocked || (State != MatchState.Playing && State != MatchState.KickOff)) return;
 
             _goalLocked = true;
             if (scoringTeam == TeamSide.Home) HomeScore++;
             else AwayScore++;
 
+            PlayGoalPresentation(scoringTeam);
+            OnGoalScoredEvent?.Invoke(scoringTeam);
+
+            if (_replayRecorder != null && _replayRecorder.FrameCount >= 8)
+            {
+                _replayRecorder.BeginReplay();
+                _hud?.ShowReplayBadge();
+            }
+
+            SetState(MatchState.GoalCelebration, _rules != null ? _rules.GoalCelebrationSeconds : 2.8f);
+        }
+
+        public void PlayGoalPresentation(TeamSide scoringTeam)
+        {
             PlayClip(_goalCheerClip, 1f);
             GenerateImpulse(_rules != null ? _rules.GoalImpulse : 0.85f);
 
@@ -153,15 +274,63 @@ namespace StrikeEleven.Core
                 _goalConfetti.Play();
             }
 
+            _crowdCelebrator?.SetCelebrating(true);
+            if (scoringTeam == TeamSide.Home) _homeTeam?.SetCelebrating(true);
+            else _awayTeam?.SetCelebrating(true);
+
             _hud?.UpdateScoreAndClock(HomeScore, AwayScore, TimeRemaining);
             _hud?.ShowGoalBanner(scoringTeam);
-            SetState(MatchState.GoalCelebration, _rules != null ? _rules.GoalCelebrationSeconds : 2.8f);
+        }
+
+        public void PlayKickPresentation(KickType type, float power01)
+        {
+            PlayClip(_kickClip, Mathf.Lerp(0.45f, 1f, power01));
+            if ((type == KickType.PowerShot || type == KickType.FinesseShot) && power01 >= 0.55f)
+            {
+                GenerateImpulse((_rules != null ? _rules.HeavyShotImpulse : 0.35f) * power01);
+                TriggerHitStop(_rules != null ? _rules.HitStopSeconds : 0.045f);
+            }
+        }
+
+        public void ApplyReplicatedHud(int homeScore, int awayScore, float timeRemaining, int stateInt, int homeShots, int awayShots)
+        {
+            HomeScore = homeScore;
+            AwayScore = awayScore;
+            TimeRemaining = timeRemaining;
+            HomeShots = homeShots;
+            AwayShots = awayShots;
+            State = (MatchState)stateInt;
+            _hud?.UpdateScoreAndClock(HomeScore, AwayScore, TimeRemaining);
+            if (State == MatchState.FullTime)
+            {
+                _hud?.ShowFullTime(HomeScore, AwayScore, HomeShots, AwayShots);
+            }
+            else if (State == MatchState.Playing)
+            {
+                _hud?.HideTitleMenu();
+                _hud?.HideCountdown();
+                _hud?.HideGoalBanner();
+                _hud?.HideFullTime();
+            }
         }
 
         private void Update()
         {
-            float dt = Time.deltaTime;
+            PlayerInputBrain input = _homeTeam != null ? _homeTeam.InputBrain : null;
+            if (input != null && input.IsPausePressedThisFrame && !IsAtTitleMenu && State != MatchState.FullTime)
+            {
+                TogglePause();
+                return;
+            }
 
+            if (IsAtTitleMenu || IsPaused || IsClientProxyMode) return;
+
+            if (State == MatchState.GoalCelebration && input != null && input.IsSkipReplayPressedThisFrame)
+            {
+                _stateTimer = 0f;
+            }
+
+            float dt = Time.deltaTime;
             switch (State)
             {
                 case MatchState.PreMatchCountdown:
@@ -186,29 +355,23 @@ namespace StrikeEleven.Core
                 case MatchState.Playing:
                     TimeRemaining = Mathf.Max(0f, TimeRemaining - dt);
                     _hud?.UpdateScoreAndClock(HomeScore, AwayScore, TimeRemaining);
-                    _hud?.UpdateActivePlayerHud(
-                        _homeTeam != null ? _homeTeam.ActivePlayer : null,
-                        _homeTeam != null ? _homeTeam.InputBrain : null);
-
-                    if (TimeRemaining <= 0f)
-                    {
-                        FinishMatch();
-                    }
+                    _hud?.UpdateActivePlayerHud(_homeTeam != null ? _homeTeam.ActivePlayer : null, input);
+                    if (TimeRemaining <= 0f) FinishMatch();
                     break;
 
                 case MatchState.GoalCelebration:
                     _stateTimer -= dt;
                     if (_stateTimer <= 0f)
                     {
+                        _replayRecorder?.EndReplay();
+                        _hud?.HideReplayBadge();
                         _hud?.HideGoalBanner();
-                        if (TimeRemaining <= 0.1f)
-                        {
-                            FinishMatch();
-                        }
-                        else
-                        {
-                            SetState(MatchState.ResetPositions, 0.15f);
-                        }
+                        _crowdCelebrator?.SetCelebrating(false);
+                        _homeTeam?.SetCelebrating(false);
+                        _awayTeam?.SetCelebrating(false);
+
+                        if (TimeRemaining <= 0.1f) FinishMatch();
+                        else SetState(MatchState.ResetPositions, 0.15f);
                     }
                     break;
 
@@ -235,6 +398,7 @@ namespace StrikeEleven.Core
             bool playable = next == MatchState.KickOff || next == MatchState.Playing;
             _homeTeam?.SetMatchPlayable(playable);
             _awayTeam?.SetMatchPlayable(playable);
+            _replayRecorder?.SetRecording(next == MatchState.Playing);
             OnStateChanged?.Invoke(next);
         }
 
@@ -242,6 +406,11 @@ namespace StrikeEleven.Core
         {
             PlayClip(_whistleClip, 1f);
             SetState(MatchState.FullTime, 0f);
+            if (CareerProfile != null)
+            {
+                LocalCareerProfile.RecordMatchResult(CareerProfile, HomeScore, AwayScore);
+                LocalCareerProfile.Save(CareerProfile);
+            }
             _hud?.ShowFullTime(HomeScore, AwayScore, HomeShots, AwayShots);
         }
 
@@ -252,10 +421,18 @@ namespace StrikeEleven.Core
             _awayTeam?.ResetFormation();
         }
 
+        private void StopEffectsAndRestoreTime()
+        {
+            if (_hitStopRoutine != null)
+            {
+                StopCoroutine(_hitStopRoutine);
+                _hitStopRoutine = null;
+            }
+            Time.timeScale = 1f;
+        }
+
         private void HandleBallKicked(Vector3 pos, KickType type, float power01)
         {
-            PlayClip(_kickClip, Mathf.Lerp(0.45f, 1f, power01));
-
             if (type == KickType.PowerShot || type == KickType.FinesseShot)
             {
                 if (_ball != null && _ball.LastKicker != null)
@@ -263,13 +440,8 @@ namespace StrikeEleven.Core
                     if (_ball.LastKicker.TeamSide == TeamSide.Home) HomeShots++;
                     else AwayShots++;
                 }
-
-                if (power01 >= 0.55f)
-                {
-                    GenerateImpulse((_rules != null ? _rules.HeavyShotImpulse : 0.35f) * power01);
-                    TriggerHitStop(_rules != null ? _rules.HitStopSeconds : 0.045f);
-                }
             }
+            PlayKickPresentation(type, power01);
         }
 
         private void HandlePostHit(Vector3 point, float intensity01)
@@ -280,10 +452,7 @@ namespace StrikeEleven.Core
 
         private void GenerateImpulse(float amplitude)
         {
-            if (_impulseSource != null)
-            {
-                _impulseSource.GenerateImpulse(amplitude);
-            }
+            if (_impulseSource != null) _impulseSource.GenerateImpulse(amplitude);
         }
 
         private void TriggerHitStop(float duration)
@@ -296,7 +465,7 @@ namespace StrikeEleven.Core
         {
             Time.timeScale = _rules != null ? _rules.HitStopTimeScale : 0.12f;
             yield return new WaitForSecondsRealtime(duration);
-            Time.timeScale = 1f;
+            if (!IsPaused) Time.timeScale = 1f;
             _hitStopRoutine = null;
         }
 

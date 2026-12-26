@@ -72,6 +72,7 @@ namespace StrikeEleven.Player
 
             Vector3 vel = dir * speed + Vector3.up * 0.45f;
             _ball.Kick(_agent, vel, Vector3.zero, KickType.GroundPass, power01, target);
+            _agent.TriggerKickAnim();
 
             if (target != null && _agent.Team != null)
             {
@@ -107,6 +108,77 @@ namespace StrikeEleven.Player
             float speed = Mathf.Lerp(_ballConfig.MinThroughSpeed, _ballConfig.MaxThroughSpeed, Mathf.Clamp01(power01));
             Vector3 vel = dir * speed + Vector3.up * Mathf.Lerp(0.9f, 2.1f, power01);
             _ball.Kick(_agent, vel, Vector3.zero, KickType.ThroughBall, power01, target);
+            _agent.TriggerKickAnim();
+
+            if (target != null && _agent.Team != null)
+            {
+                _agent.Team.NotifyPassSent(target);
+            }
+            return true;
+        }
+
+        public bool ExecuteLobPass(Vector3 aimDirection, float power01)
+        {
+            if (!HasBall) return false;
+
+            aimDirection = SanitizeAimDirection(aimDirection);
+            PlayerAgent target = FindBestPassTarget(aimDirection, isThroughBall: false);
+
+            Vector3 dir;
+            if (target != null)
+            {
+                Vector3 toTarget = target.transform.position - transform.position;
+                toTarget.y = 0f;
+                dir = toTarget.sqrMagnitude > 0.01f ? toTarget.normalized : aimDirection;
+            }
+            else
+            {
+                dir = aimDirection;
+            }
+
+            float p = Mathf.Clamp01(power01);
+            float speed = Mathf.Lerp(_ballConfig.MinLobSpeed, _ballConfig.MaxLobSpeed, p);
+            float upRatio = Mathf.Max(0.45f, _ballConfig.LobUpwardRatio);
+            Vector3 vel = dir * speed + Vector3.up * (speed * upRatio);
+            _ball.Kick(_agent, vel, Vector3.zero, KickType.LobPass, p, target);
+            _agent.TriggerKickAnim();
+
+            if (target != null && _agent.Team != null)
+            {
+                _agent.Team.NotifyPassSent(target);
+            }
+            return true;
+        }
+
+        public bool ExecuteLoftedThroughBall(Vector3 aimDirection, float power01)
+        {
+            if (!HasBall) return false;
+
+            aimDirection = SanitizeAimDirection(aimDirection);
+            PlayerAgent target = FindBestPassTarget(aimDirection, isThroughBall: true);
+            Vector3 attackDir = new Vector3(_pitch.GetAttackDirectionX(_agent.TeamSide), 0f, 0f);
+            float p = Mathf.Clamp01(power01);
+
+            Vector3 targetPoint;
+            if (target != null)
+            {
+                float leadTime = Mathf.Lerp(0.55f, 1.05f, p);
+                Vector3 leadOffset = target.Motor.HorizontalVelocity * leadTime + attackDir * Mathf.Lerp(3.2f, 6.2f, p);
+                targetPoint = _pitch.ClampToPitch(target.transform.position + leadOffset, 1.0f);
+            }
+            else
+            {
+                targetPoint = _pitch.ClampToPitch(transform.position + aimDirection * Mathf.Lerp(9f, 18f, p), 1.0f);
+            }
+
+            Vector3 toPoint = targetPoint - transform.position;
+            toPoint.y = 0f;
+            Vector3 dir = toPoint.sqrMagnitude > 0.01f ? toPoint.normalized : aimDirection;
+
+            float speed = Mathf.Lerp(_ballConfig.MinLobSpeed + 1.5f, _ballConfig.MaxLobSpeed + 2.5f, p);
+            Vector3 vel = dir * speed + Vector3.up * (speed * Mathf.Max(0.48f, _ballConfig.LobUpwardRatio));
+            _ball.Kick(_agent, vel, Vector3.zero, KickType.LoftedThroughBall, p, target);
+            _agent.TriggerKickAnim();
 
             if (target != null && _agent.Team != null)
             {
@@ -136,6 +208,7 @@ namespace StrikeEleven.Player
 
             Vector3 backSpinAxis = Vector3.Cross(Vector3.up, new Vector3(dir.x, 0f, dir.z)).normalized;
             _ball.Kick(_agent, vel, -backSpinAxis * (6f * p), KickType.PowerShot, p, null);
+            _agent.TriggerKickAnim();
             return true;
         }
 
@@ -166,6 +239,7 @@ namespace StrikeEleven.Player
             float spinY = desiredSign * _ballConfig.FinesseSpinRadPerSec * Mathf.Lerp(0.65f, 1.15f, p);
 
             _ball.Kick(_agent, vel, new Vector3(0f, spinY, 0f), KickType.FinesseShot, p, null);
+            _agent.TriggerKickAnim();
             return true;
         }
 

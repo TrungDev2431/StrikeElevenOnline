@@ -89,9 +89,15 @@ namespace StrikeEleven.Ball
             }
         }
 
+        public void SetKinematicProxy(bool isProxy)
+        {
+            CacheComponents();
+            if (_rb != null) _rb.isKinematic = isProxy;
+        }
+
         private void FixedUpdate()
         {
-            if (_config == null || _rb == null) return;
+            if (_config == null || _rb == null || _rb.isKinematic) return;
 
             float dt = Time.fixedDeltaTime;
             if (_kickImmunityTimer > 0f)

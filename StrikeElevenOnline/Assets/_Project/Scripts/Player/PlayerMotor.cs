@@ -22,12 +22,17 @@ namespace StrikeEleven.Player
         private float _tackleCooldownTimer;
         private Vector3 _tackleDir;
         private float _stunTimer;
+        private float _diveAnimTimer;
         private float _gaitPhase;
+        private bool _jockeyRequested;
+        private Vector3 _jockeyFaceTarget;
+        private float _jockeySpeedMult = 0.72f;
 
         public Vector3 HorizontalVelocity => _rb != null ? new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z) : Vector3.zero;
         public float StaminaNormalized => _stats != null && _stats.MaxStamina > 0f ? _stamina / _stats.MaxStamina : 1f;
         public bool IsExhausted => _isExhausted;
         public bool IsTackling => _tackleTimer > 0f;
+        public bool IsDiving => _diveAnimTimer > 0f;
         public bool IsStunned => _stunTimer > 0f;
         public bool CanTackle => _tackleCooldownTimer <= 0f && _tackleTimer <= 0f && _stunTimer <= 0f;
 
@@ -70,6 +75,13 @@ namespace StrikeEleven.Player
             _hasBallCarryPenalty = hasBall;
         }
 
+        public void SetJockey(bool jockeying, Vector3 faceTargetPos, float speedMultiplier = 0.72f)
+        {
+            _jockeyRequested = jockeying;
+            _jockeyFaceTarget = faceTargetPos;
+            _jockeySpeedMult = Mathf.Clamp(speedMultiplier, 0.35f, 1f);
+        }
+
         public void StepStamina(float dt)
         {
             if (_stats == null) return;
@@ -102,6 +114,7 @@ namespace StrikeEleven.Player
             EnsureBodyConfigured();
             lateralDir.y = 0f;
             if (lateralDir.sqrMagnitude < 0.001f) return;
+            _diveAnimTimer = 0.45f;
             _rb.WakeUp();
             _rb.linearVelocity = lateralDir.normalized * speed;
             _currentMoveVel = _rb.linearVelocity;
@@ -123,6 +136,8 @@ namespace StrikeEleven.Player
             _tackleTimer = 0f;
             _tackleCooldownTimer = 0f;
             _stunTimer = 0f;
+            _diveAnimTimer = 0f;
+            _jockeyRequested = false;
             _isExhausted = false;
             _stamina = _stats != null ? _stats.MaxStamina : 100f;
 
@@ -133,12 +148,19 @@ namespace StrikeEleven.Player
             }
         }
 
+        public void SetKinematicProxy(bool isProxy)
+        {
+            EnsureBodyConfigured();
+            if (_rb != null) _rb.isKinematic = isProxy;
+        }
+
         private void FixedUpdate()
         {
-            if (_stats == null || _rb == null) return;
+            if (_stats == null || _rb == null || _rb.isKinematic) return;
             float dt = Time.fixedDeltaTime;
 
             if (_tackleCooldownTimer > 0f) _tackleCooldownTimer = Mathf.Max(0f, _tackleCooldownTimer - dt);
+            if (_diveAnimTimer > 0f) _diveAnimTimer = Mathf.Max(0f, _diveAnimTimer - dt);
 
             if (_stunTimer > 0f)
             {
@@ -157,8 +179,9 @@ namespace StrikeEleven.Player
 
             UpdateStamina(dt);
 
-            bool isSprinting = _sprintRequested && !_isExhausted && _desiredDir.sqrMagnitude > 0.05f;
+            bool isSprinting = _sprintRequested && !_jockeyRequested && !_isExhausted && _desiredDir.sqrMagnitude > 0.05f;
             float maxSpeed = isSprinting ? _stats.SprintSpeed : _stats.MoveSpeed;
+            if (_jockeyRequested) maxSpeed *= _jockeySpeedMult;
             if (_hasBallCarryPenalty) maxSpeed *= _stats.CarrySpeedMultiplier;
 
             Vector3 targetVel = _desiredDir * maxSpeed;
@@ -166,9 +189,17 @@ namespace StrikeEleven.Player
             _currentMoveVel = Vector3.MoveTowards(_currentMoveVel, targetVel, accel * dt);
             _rb.linearVelocity = _currentMoveVel;
 
-            if (_desiredDir.sqrMagnitude > 0.02f)
+            Vector3 lookDir = _desiredDir;
+            if (_jockeyRequested)
             {
-                Quaternion targetRot = Quaternion.LookRotation(_desiredDir, Vector3.up);
+                Vector3 toFace = _jockeyFaceTarget - _rb.position;
+                toFace.y = 0f;
+                if (toFace.sqrMagnitude > 0.04f) lookDir = toFace.normalized;
+            }
+
+            if (lookDir.sqrMagnitude > 0.02f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(lookDir, Vector3.up);
                 Quaternion nextRot = Quaternion.RotateTowards(_rb.rotation, targetRot, _stats.TurnSpeedDeg * dt);
                 _rb.MoveRotation(nextRot);
             }

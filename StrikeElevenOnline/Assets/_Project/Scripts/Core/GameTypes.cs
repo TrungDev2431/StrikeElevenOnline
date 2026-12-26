@@ -34,7 +34,9 @@ namespace StrikeEleven.Core
         PowerShot = 2,
         FinesseShot = 3,
         GkClear = 4,
-        TackleDeflect = 5
+        TackleDeflect = 5,
+        LobPass = 6,
+        LoftedThroughBall = 7
     }
 
     public enum PitchBoundsMode
