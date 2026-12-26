@@ -1,0 +1,144 @@
+name: Unity 6 Test & Build CI (GameCI)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      buildTarget:
+        description: Target platform to build
+        required: false
+        default: StandaloneWindows64
+        type: choice
+        options:
+          - StandaloneWindows64
+          - WebGL
+
+concurrency:
+  group: unity-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UNITY_VERSION: '6000.1.8f1'
+  UNITY_PROJECT_PATH: ${{ vars.UNITY_PROJECT_PATH || 'StrikeElevenOnline' }}
+
+jobs:
+  test-editmode:
+    name: EditMode Tests
+    if: ${{ vars.ENABLE_UNITY_CI == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with LFS
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.UNITY_PROJECT_PATH }}/Library
+          key: Library-editmode-${{ hashFiles('**/Packages/manifest.json', '**/Packages/packages-lock.json') }}
+          restore-keys: |
+            Library-editmode-
+
+      - name: Run EditMode tests
+        uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ${{ env.UNITY_PROJECT_PATH }}
+          unityVersion: ${{ env.UNITY_VERSION }}
+          testMode: editmode
+          artifactsPath: artifacts/editmode
+
+      - name: Upload EditMode test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: editmode-test-results
+          path: artifacts/editmode
+          retention-days: 7
+
+  test-playmode:
+    name: PlayMode Tests
+    if: ${{ vars.ENABLE_UNITY_CI == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with LFS
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.UNITY_PROJECT_PATH }}/Library
+          key: Library-playmode-${{ hashFiles('**/Packages/manifest.json', '**/Packages/packages-lock.json') }}
+          restore-keys: |
+            Library-playmode-
+
+      - name: Run PlayMode tests
+        uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ${{ env.UNITY_PROJECT_PATH }}
+          unityVersion: ${{ env.UNITY_VERSION }}
+          testMode: playmode
+          artifactsPath: artifacts/playmode
+
+      - name: Upload PlayMode test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playmode-test-results
+          path: artifacts/playmode
+          retention-days: 7
+
+  build-player:
+    name: Build Player
+    needs: [test-editmode, test-playmode]
+    if: ${{ vars.ENABLE_UNITY_CI == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with LFS
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.UNITY_PROJECT_PATH }}/Library
+          key: Library-build-${{ inputs.buildTarget || 'StandaloneWindows64' }}-${{ hashFiles('**/Packages/manifest.json', '**/Packages/packages-lock.json') }}
+          restore-keys: |
+            Library-build-${{ inputs.buildTarget || 'StandaloneWindows64' }}-
+            Library-build-
+
+      - name: Build Unity Player
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ${{ env.UNITY_PROJECT_PATH }}
+          unityVersion: ${{ env.UNITY_VERSION }}
+          targetPlatform: ${{ inputs.buildTarget || 'StandaloneWindows64' }}
+          buildName: StrikeElevenOnline
+          buildsPath: builds
+
+      - name: Upload Player build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StrikeElevenOnline-${{ inputs.buildTarget || 'StandaloneWindows64' }}
+          path: builds
+          retention-days: 7

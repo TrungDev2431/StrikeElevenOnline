@@ -1,0 +1,57 @@
+# Unity 6 generated folders (supports project at root or subfolder)
+**/[Ll]ibrary/
+**/[Tt]emp/
+**/[Oo]bj/
+**/[Bb]uild/
+**/[Bb]uilds/
+**/[Ll]ogs/
+**/[Uu]ser[Ss]ettings/
+**/[Mm]emory[Cc]aptures/
+**/[Rr]ecordings/
+**/Assets/Captures/
+**/Assets/Captures.meta
+
+# Visual Studio / Rider / VS Code / OS generated files
+.vs/
+.vscode/
+.idea/
+ExportedObj/
+.consulo/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+crashlytics-build.properties
+
+# Builds & packages
+*.apk
+*.aab
+*.unitypackage
+*.app
+*.app.meta
+
+# Asset Store / Addressables temp
+**/Assets/AddressableAssetsData/*/*.bin*
+**/Assets/StreamingAssets/aa.meta
+**/Assets/StreamingAssets/aa/*
+
+# Python & OS junk
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,38 @@
+name: Fast Repo & Unity 6 Guard CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feat/**'
+      - 'fix/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: repo-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: Repo, Docs, Meta & Unity 6 API Guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate workflow YAML syntax
+        run: |
+          pip install --quiet pyyaml
+          python -c "import glob, yaml; files = sorted(glob.glob('.github/workflows/*.yml')); [yaml.safe_load(open(f, encoding='utf-8')) for f in files]; print(f'YAML valid: {len(files)} file(s)')"
+
+      - name: Run StrikeEleven CI Guard
+        run: python scripts/ci_unity_guard.py
