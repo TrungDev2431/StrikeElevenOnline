@@ -8,8 +8,8 @@
 
 - [x] **Giai đoạn 0** — Git repo, `.gitignore`/`.gitattributes` LFS, GitHub Actions CI/CD 2 tầng (`main`, commit `6b34e21`)
 - [x] **Giai đoạn 1** — Project Unity `6000.1.8f1` URP 17, Cinemachine `3.1.8`, Config SOs, sân `48×30`, Broadcast Camera CM3, 6/6 EditMode tests (`feat/phase-1-pitch`, commit `b67b1d4`)
-- [x] **Giai đoạn 2** — `Contracts`, `BallPhysics` (Magnus), `PlayerMotor`, `BallActions`, `PlayerAgent`, sửa warning `.physicsMaterial` → `.asset`, 10/10 EditMode tests (`feat/phase-2-physics`)
-- [ ] **Giai đoạn 3** — `PlayerInputBrain`, `TeamManager` anti-clumping, `OutfieldAIBrain`, `GoalkeeperAI`, EditMode tests AI (`feat/phase-3-ai`)
+- [x] **Giai đoạn 2** — `Contracts`, `BallPhysics` (Magnus), `PlayerMotor`, `BallActions`, `PlayerAgent`, sửa warning `.physicsMaterial` → `.asset`, 10/10 EditMode tests (`feat/phase-2-physics`, commit `99abfe4`)
+- [x] **Giai đoạn 3** — `PlayerInputBrain`, `TeamManager` anti-clumping, `OutfieldAIBrain`, `GoalkeeperAI`, 14/14 EditMode tests (`feat/phase-3-ai`)
 - [ ] **Giai đoạn 4** — `GoalTrigger`, `ProceduralSfxFactory`, `MatchManager`, `MatchHUD`, `StrikeElevenSceneBuilder` full 5v5 (`feat/phase-4-match-loop`)
 - [ ] **Giai đoạn 5** — PlayMode tests, Windows x64 Build Proof, CI Guard (`feat/phase-5-tests-build`)
 - [ ] **Giai đoạn 6 (Post-MVP)** — Model 3D Blender/CC0, Animation Mixamo, Online Multiplayer & UGS
@@ -1881,7 +1881,7 @@ namespace StrikeEleven.Player
 ```
 
 ---
-### Giai đoạn 3 — Multi-Player Switching, AI Chiến thuật hợp nhất & Thủ môn
+### [x] Giai đoạn 3 — Multi-Player Switching, AI Chiến thuật hợp nhất & Thủ môn
 
 #### Bước 3.1 — `Assets/_Project/Scripts/Player/PlayerInputBrain.cs`
 > Dùng hoàn toàn **`UnityEngine.InputSystem`** (tạo `InputActionMap` trực tiếp bằng code nên chạy ngay sau khi cài package, không lỗi thiếu asset). Hỗ trợ nạp Power Bar (giữ & thả, tự thả khi đầy `maxChargeTime`), modifier cứa lòng **`Z + D`**, và **`postSwitchGrace = 0.15s`** chống nhả phím sót khi vừa đổi người.

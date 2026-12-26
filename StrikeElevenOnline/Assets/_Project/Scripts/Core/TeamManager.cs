@@ -1,0 +1,244 @@
+using System;
+using System.Collections.Generic;
+using StrikeEleven.AI;
+using StrikeEleven.Ball;
+using StrikeEleven.Config;
+using StrikeEleven.Player;
+using UnityEngine;
+
+namespace StrikeEleven.Core
+{
+    public class TeamManager : MonoBehaviour, ITeamContext
+    {
+        private readonly List<PlayerAgent> _players = new List<PlayerAgent>(5);
+
+        private TeamSide _side;
+        private bool _isHumanTeam;
+        private TeamManager _opponent;
+        private BallPhysics _ball;
+        private PitchConfigSO _pitch;
+        private PlayerStatsSO _stats;
+        private PlayerInputBrain _inputBrain;
+
+        public TeamSide Side => _side;
+        public bool IsHumanTeam => _isHumanTeam;
+        public bool IsMatchPlayable { get; private set; }
+        public IReadOnlyList<PlayerAgent> Players => _players;
+        public PlayerAgent ActivePlayer { get; private set; }
+        public PlayerInputBrain InputBrain => _inputBrain;
+        public PlayerAgent BallCarrier => _ball != null && _ball.CurrentOwner != null && _ball.CurrentOwner.TeamSide == _side
+            ? _ball.CurrentOwner
+            : null;
+
+        public event Action<PlayerAgent> OnActivePlayerChanged;
+
+        public void Initialize(
+            TeamSide side,
+            bool isHumanTeam,
+            TeamManager opponent,
+            BallPhysics ball,
+            PitchConfigSO pitch,
+            PlayerStatsSO stats,
+            PlayerInputBrain inputBrain)
+        {
+            _side = side;
+            _isHumanTeam = isHumanTeam;
+            _opponent = opponent;
+            _ball = ball;
+            _pitch = pitch;
+            _stats = stats;
+            _inputBrain = inputBrain;
+        }
+
+        public void SetOpponent(TeamManager opponent)
+        {
+            _opponent = opponent;
+        }
+
+        public void RegisterPlayers(List<PlayerAgent> players)
+        {
+            _players.Clear();
+            _players.AddRange(players);
+        }
+
+        public void SetMatchPlayable(bool playable)
+        {
+            IsMatchPlayable = playable;
+        }
+
+        public void ResetFormation()
+        {
+            for (int i = 0; i < _players.Count; i++)
+            {
+                _players[i].RestoreDefaultAIBrain();
+                _players[i].DefensiveRole = DefensiveAssignment.None;
+                _players[i].ResetToKickoff();
+            }
+
+            if (_isHumanTeam)
+            {
+                PlayerAgent starter = FindByRole(PlayerRole.Forward) ?? (_players.Count > 0 ? _players[0] : null);
+                if (starter != null) ForceActivePlayer(starter);
+            }
+            else
+            {
+                ActivePlayer = null;
+            }
+        }
+
+        public void ForceActivePlayer(PlayerAgent target)
+        {
+            if (!_isHumanTeam || target == null || _inputBrain == null) return;
+            if (ActivePlayer == target) return;
+
+            if (ActivePlayer != null)
+            {
+                ActivePlayer.RestoreDefaultAIBrain();
+            }
+
+            ActivePlayer = target;
+            ActivePlayer.SetBrain(_inputBrain);
+            OnActivePlayerChanged?.Invoke(ActivePlayer);
+        }
+
+        public void NotifyPassSent(PlayerAgent receiver)
+        {
+            if (_isHumanTeam && receiver != null && receiver.TeamSide == _side)
+            {
+                ForceActivePlayer(receiver);
+            }
+        }
+
+        public void NotifyPossessionGained(PlayerAgent owner)
+        {
+            if (owner == null || owner.TeamSide != _side) return;
+            if (_isHumanTeam)
+            {
+                ForceActivePlayer(owner);
+            }
+        }
+
+        public bool SwitchToBestDefender(PlayerAgent exclude = null)
+        {
+            if (!_isHumanTeam || _ball == null) return false;
+
+            Vector3 refPos = _ball.Position + _ball.Velocity * 0.25f;
+            PlayerAgent best = null;
+            float bestDist = float.MaxValue;
+
+            for (int i = 0; i < _players.Count; i++)
+            {
+                PlayerAgent p = _players[i];
+                if (p == exclude || p.Role == PlayerRole.Goalkeeper) continue;
+
+                float d = Vector3.Distance(p.transform.position, refPos);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = p;
+                }
+            }
+
+            if (best == null && exclude == null)
+            {
+                best = FindByRole(PlayerRole.Goalkeeper);
+            }
+
+            if (best != null)
+            {
+                ForceActivePlayer(best);
+                return true;
+            }
+            return false;
+        }
+
+        public bool CommandTeammateForwardRun(PlayerAgent carrier, Vector3 aimDir)
+        {
+            if (_pitch == null) return false;
+            int attackX = _pitch.GetAttackDirectionX(_side);
+
+            PlayerAgent bestRunner = null;
+            float bestScore = float.MinValue;
+
+            for (int i = 0; i < _players.Count; i++)
+            {
+                PlayerAgent mate = _players[i];
+                if (mate == carrier || mate.Role == PlayerRole.Goalkeeper) continue;
+
+                Vector3 toMate = mate.transform.position - carrier.transform.position;
+                toMate.y = 0f;
+                float dist = toMate.magnitude;
+                if (dist < 2.2f || dist > 26f) continue;
+
+                float align = Vector3.Dot(aimDir, toMate / dist);
+                float forwardBonus = (mate.transform.position.x - carrier.transform.position.x) * attackX;
+                float score = align * 40f + forwardBonus * 1.8f - dist * 0.5f;
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestRunner = mate;
+                }
+            }
+
+            if (bestRunner == null) return false;
+
+            OutfieldAIBrain ai = bestRunner.GetComponent<OutfieldAIBrain>();
+            if (ai != null)
+            {
+                ai.CommandForwardRun(3.0f);
+                bestRunner.ShowForwardRunBadge(3.0f);
+                return true;
+            }
+            return false;
+        }
+
+        public PlayerAgent FindByRole(PlayerRole role)
+        {
+            for (int i = 0; i < _players.Count; i++)
+            {
+                if (_players[i].Role == role) return _players[i];
+            }
+            return null;
+        }
+
+        public void RefreshDefensiveAssignments()
+        {
+            if (_ball == null) return;
+
+            bool teamHasBall = BallCarrier != null;
+            for (int i = 0; i < _players.Count; i++)
+            {
+                _players[i].DefensiveRole = DefensiveAssignment.None;
+            }
+
+            if (teamHasBall) return;
+
+            var candidates = new List<PlayerAgent>(4);
+            for (int i = 0; i < _players.Count; i++)
+            {
+                PlayerAgent p = _players[i];
+                if (p.Role == PlayerRole.Goalkeeper || p.IsHumanControlled) continue;
+                candidates.Add(p);
+            }
+
+            Vector3 ballPos = _ball.Position;
+            candidates.Sort((a, b) =>
+                Vector3.Distance(a.transform.position, ballPos)
+                    .CompareTo(Vector3.Distance(b.transform.position, ballPos)));
+
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (i == 0) candidates[i].DefensiveRole = DefensiveAssignment.PrimaryPresser;
+                else if (i == 1) candidates[i].DefensiveRole = DefensiveAssignment.SecondaryCover;
+                else candidates[i].DefensiveRole = DefensiveAssignment.ZonalMarker;
+            }
+        }
+
+        private void Update()
+        {
+            if (!IsMatchPlayable || _ball == null) return;
+            RefreshDefensiveAssignments();
+        }
+    }
+}
