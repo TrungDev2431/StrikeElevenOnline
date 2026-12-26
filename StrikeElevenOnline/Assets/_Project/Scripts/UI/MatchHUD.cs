@@ -54,7 +54,18 @@ namespace StrikeEleven.UI
         [SerializeField] private Button _pauseMuteButton;
         [SerializeField] private TextMeshProUGUI _pauseMuteLabel;
 
+        [Header("Polish Extras")]
+        [SerializeField] private RectTransform _overheadPowerRoot;
+        [SerializeField] private Image _overheadPowerFill;
+        [SerializeField] private TextMeshProUGUI _controlsHintText;
+        [SerializeField] private Button _titleControlsButton;
+        [SerializeField] private TextMeshProUGUI _titleControlsLabel;
+        [SerializeField] private Button _pauseControlsButton;
+        [SerializeField] private TextMeshProUGUI _pauseControlsLabel;
+
         [SerializeField] private MatchManager _matchManager;
+        private Canvas _parentCanvas;
+        private RectTransform _canvasRect;
         private Coroutine _goalAnimRoutine;
 
         public GameObject TitlePanel => _titlePanel;
@@ -141,20 +152,42 @@ namespace StrikeEleven.UI
             _pauseMuteLabel = pauseMuteLabel;
         }
 
+        public void WirePolishExtras(
+            RectTransform overheadPowerRoot,
+            Image overheadPowerFill,
+            TextMeshProUGUI controlsHintText,
+            Button titleControlsButton,
+            TextMeshProUGUI titleControlsLabel,
+            Button pauseControlsButton,
+            TextMeshProUGUI pauseControlsLabel)
+        {
+            _overheadPowerRoot = overheadPowerRoot;
+            _overheadPowerFill = overheadPowerFill;
+            _controlsHintText = controlsHintText;
+            _titleControlsButton = titleControlsButton;
+            _titleControlsLabel = titleControlsLabel;
+            _pauseControlsButton = pauseControlsButton;
+            _pauseControlsLabel = pauseControlsLabel;
+        }
+
         private void Awake()
         {
             if (_matchManager == null) _matchManager = FindFirstObjectByType<MatchManager>();
+            _parentCanvas = GetComponent<Canvas>();
+            _canvasRect = _parentCanvas != null ? _parentCanvas.transform as RectTransform : null;
 
             BindButton(_rematchButton, () => _matchManager?.Rematch());
             BindButton(_playVsAiButton, () => _matchManager?.StartNewMatch());
             BindButton(_openOnlineButton, ShowOnlinePanel);
             BindButton(_onlineBackButton, HideOnlinePanel);
             BindButton(_titleMuteButton, () => _matchManager?.ToggleMute());
+            BindButton(_titleControlsButton, () => _matchManager?.ToggleControlsScheme());
             BindButton(_quitButton, QuitGame);
             BindButton(_resumeButton, () => _matchManager?.SetPaused(false));
             BindButton(_pauseRematchButton, () => _matchManager?.Rematch());
             BindButton(_mainMenuButton, () => _matchManager?.OpenMainMenu());
             BindButton(_pauseMuteButton, () => _matchManager?.ToggleMute());
+            BindButton(_pauseControlsButton, () => _matchManager?.ToggleControlsScheme());
         }
 
         private static void BindButton(Button btn, UnityEngine.Events.UnityAction action)
@@ -212,6 +245,19 @@ namespace StrikeEleven.UI
             if (_pauseMuteLabel != null) _pauseMuteLabel.text = label;
         }
 
+        public void UpdateControlsSchemeUI(bool useWasd)
+        {
+            string btnLabel = useWasd ? "CONTROLS: WASD" : "CONTROLS: ARROWS";
+            if (_titleControlsLabel != null) _titleControlsLabel.text = btnLabel;
+            if (_pauseControlsLabel != null) _pauseControlsLabel.text = btnLabel;
+            if (_controlsHintText != null)
+            {
+                _controlsHintText.text = useWasd
+                    ? "WASD Move | Shift Sprint | O Jockey | Q Switch/Run | Q+I Loft | U Lob | J Pass | I Through | K Shoot | L+K Finesse | ESC Pause"
+                    : "Arrows Move | E Sprint | C Jockey | Q Switch/Run | Q+W Loft | A Lob | S Pass | W Through | D Shoot | Z+D Finesse | ESC Pause";
+            }
+        }
+
         public void ShowReplayBadge()
         {
             if (_replayBadge != null) _replayBadge.SetActive(true);
@@ -243,20 +289,71 @@ namespace StrikeEleven.UI
             }
 
             bool charging = input != null && input.IsCharging;
+            float power01 = charging ? input.ChargeNormalized : 0f;
+            UpdatePowerBarVisuals(charging, power01, input != null && input.IsFinesseModifierHeld);
+            UpdateOverheadPowerBar(activePlayer != null ? activePlayer.transform : null, charging, power01);
+        }
+
+        public void UpdateClientPlayerHud(Transform activeAwayTransform, bool isCharging, float charge01, bool isFinesse)
+        {
+            UpdatePowerBarVisuals(isCharging, charge01, isFinesse);
+            UpdateOverheadPowerBar(activeAwayTransform, isCharging, charge01);
+        }
+
+        private void UpdatePowerBarVisuals(bool charging, float power01, bool finesseHeld)
+        {
             if (_powerBarRoot != null) _powerBarRoot.SetActive(charging);
 
             if (charging && _powerFill != null)
             {
-                float p = input.ChargeNormalized;
-                _powerFill.fillAmount = p;
-                _powerFill.color = p < 0.5f
-                    ? Color.Lerp(Palette.PowerLow, Palette.PowerMid, p * 2f)
-                    : Color.Lerp(Palette.PowerMid, Palette.PowerHigh, (p - 0.5f) * 2f);
+                _powerFill.fillAmount = power01;
+                _powerFill.color = power01 < 0.5f
+                    ? Color.Lerp(Palette.PowerLow, Palette.PowerMid, power01 * 2f)
+                    : Color.Lerp(Palette.PowerMid, Palette.PowerHigh, (power01 - 0.5f) * 2f);
             }
 
             if (_finesseBadge != null)
             {
-                _finesseBadge.gameObject.SetActive(input != null && input.IsFinesseModifierHeld);
+                _finesseBadge.gameObject.SetActive(finesseHeld);
+            }
+        }
+
+        private void UpdateOverheadPowerBar(Transform playerTransform, bool charging, float charge01)
+        {
+            if (_overheadPowerRoot == null) return;
+            Camera cam = Camera.main;
+            if (!charging || playerTransform == null || cam == null || _canvasRect == null)
+            {
+                _overheadPowerRoot.gameObject.SetActive(false);
+                return;
+            }
+
+            Vector3 worldPos = playerTransform.position + Vector3.up * 2.45f;
+            Vector3 screenPos = cam.WorldToScreenPoint(worldPos);
+            if (screenPos.z <= 0f)
+            {
+                _overheadPowerRoot.gameObject.SetActive(false);
+                return;
+            }
+
+            Camera uiCam = _parentCanvas != null && _parentCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? _parentCanvas.worldCamera
+                : null;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(_canvasRect, screenPos, uiCam, out Vector2 localPt))
+            {
+                _overheadPowerRoot.gameObject.SetActive(true);
+                _overheadPowerRoot.anchoredPosition = localPt;
+                if (_overheadPowerFill != null)
+                {
+                    _overheadPowerFill.fillAmount = charge01;
+                    _overheadPowerFill.color = charge01 < 0.5f
+                        ? Color.Lerp(Palette.PowerLow, Palette.PowerMid, charge01 * 2f)
+                        : Color.Lerp(Palette.PowerMid, Palette.PowerHigh, (charge01 - 0.5f) * 2f);
+                }
+            }
+            else
+            {
+                _overheadPowerRoot.gameObject.SetActive(false);
             }
         }
 

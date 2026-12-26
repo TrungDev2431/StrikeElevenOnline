@@ -18,6 +18,19 @@ namespace StrikeEleven.UI
         [SerializeField] private RectTransform[] _homeDots;
         [SerializeField] private RectTransform[] _awayDots;
         [SerializeField] private RectTransform _activeHighlightDot;
+        [SerializeField] private MatchManager _matchManager;
+
+        private int _clientActiveAwayIdx = -1;
+
+        private void Awake()
+        {
+            if (_matchManager == null) _matchManager = FindFirstObjectByType<MatchManager>();
+        }
+
+        public void SetClientActiveAwayIndex(int idx)
+        {
+            _clientActiveAwayIdx = idx;
+        }
 
         public void Configure(
             RectTransform pitchRect,
@@ -51,11 +64,12 @@ namespace StrikeEleven.UI
                 _ballDot.anchoredPosition = WorldToRadar(_ball.Position, size);
             }
 
-            UpdateTeamDots(_homeTeam, _homeDots, size, updateHighlight: true);
-            UpdateTeamDots(_awayTeam, _awayDots, size, updateHighlight: false);
+            bool clientProxy = _matchManager != null && _matchManager.IsClientProxyMode;
+            UpdateTeamDots(_homeTeam, _homeDots, size, highlightActive: !clientProxy, highlightOverrideIdx: -1);
+            UpdateTeamDots(_awayTeam, _awayDots, size, highlightActive: clientProxy, highlightOverrideIdx: _clientActiveAwayIdx);
         }
 
-        private void UpdateTeamDots(TeamManager team, RectTransform[] dots, Vector2 size, bool updateHighlight)
+        private void UpdateTeamDots(TeamManager team, RectTransform[] dots, Vector2 size, bool highlightActive, int highlightOverrideIdx)
         {
             if (team == null || dots == null) return;
             var players = team.Players;
@@ -70,7 +84,8 @@ namespace StrikeEleven.UI
                 Vector2 pos = WorldToRadar(p.transform.position, size);
                 dots[i].anchoredPosition = pos;
 
-                if (updateHighlight && _activeHighlightDot != null && p == team.ActivePlayer)
+                bool isHighlighted = highlightOverrideIdx >= 0 ? (i == highlightOverrideIdx) : (p == team.ActivePlayer);
+                if (highlightActive && _activeHighlightDot != null && isHighlighted)
                 {
                     _activeHighlightDot.gameObject.SetActive(true);
                     _activeHighlightDot.anchoredPosition = pos;

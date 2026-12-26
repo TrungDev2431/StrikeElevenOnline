@@ -31,6 +31,8 @@ namespace StrikeEleven.Networking
         public NetworkVariable<bool> RemotePlayerConnected = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private MatchPoseSnapshot _targetSnapshot;
+        private BroadcastCameraTarget _cameraTarget;
+        private MatchRadarHUD _radarHud;
         private bool _hasSnapshot;
         private float _poseTimer;
         private float _inputTimer;
@@ -71,6 +73,8 @@ namespace StrikeEleven.Networking
             if (_hud == null) _hud = FindFirstObjectByType<MatchHUD>();
             if (_homeTeam == null && _matchManager != null) _homeTeam = _matchManager.HomeTeam;
             if (_awayTeam == null && _matchManager != null) _awayTeam = _matchManager.AwayTeam;
+            _cameraTarget = FindFirstObjectByType<BroadcastCameraTarget>();
+            _radarHud = FindFirstObjectByType<MatchRadarHUD>();
             _targetSnapshot.EnsureArrays();
         }
 
@@ -106,6 +110,7 @@ namespace StrikeEleven.Networking
 
                 _hud?.HideTitleMenu();
                 _hud?.SetOnlineStatus("Connected! Controlling Away (Red)");
+                _cameraTarget?.SetTrackedTeam(_awayTeam);
 
                 HomeScore.OnValueChanged += OnHudVarChangedInt;
                 AwayScore.OnValueChanged += OnHudVarChangedInt;
@@ -146,6 +151,9 @@ namespace StrikeEleven.Networking
             SetSquadKinematic(_homeTeam, false);
             SetSquadKinematic(_awayTeam, false);
             _awayTeam?.SetHumanMode(false, null);
+            _cameraTarget?.SetTrackedTeam(_homeTeam);
+            _radarHud?.SetClientActiveAwayIndex(-1);
+            _hud?.UpdateClientPlayerHud(null, false, 0f, false);
             _hasSnapshot = false;
         }
 
@@ -330,11 +338,13 @@ namespace StrikeEleven.Networking
 
             bool awayHasBall = false;
             float maxCharge = 0.75f;
+            Transform activeAwayTransform = null;
             if (_awayTeam != null && _hasSnapshot && _targetSnapshot.ActiveAwayIdx >= 0 && _targetSnapshot.ActiveAwayIdx < _awayTeam.Players.Count)
             {
                 PlayerAgent activeAway = _awayTeam.Players[_targetSnapshot.ActiveAwayIdx];
                 if (activeAway != null)
                 {
+                    activeAwayTransform = activeAway.transform;
                     if (activeAway.Stats != null) maxCharge = Mathf.Max(0.1f, activeAway.Stats.MaxChargeTime);
                     if (_ball != null)
                     {
@@ -342,6 +352,11 @@ namespace StrikeEleven.Networking
                     }
                 }
             }
+            _radarHud?.SetClientActiveAwayIndex(_hasSnapshot ? _targetSnapshot.ActiveAwayIdx : -1);
+            float chargeNorm = _clientChargeAction != PlayerInputBrain.ChargeAction.None
+                ? Mathf.Clamp01(_clientChargeTimer / maxCharge)
+                : 0f;
+            _hud?.UpdateClientPlayerHud(activeAwayTransform, _clientChargeAction != PlayerInputBrain.ChargeAction.None, chargeNorm, _localInput.IsFinesseModifierHeld);
 
             if (switchPressed && !awayHasBall) _clientPendingSwitch = true;
             if (switchReleased)

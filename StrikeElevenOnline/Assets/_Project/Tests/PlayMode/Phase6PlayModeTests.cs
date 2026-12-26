@@ -143,5 +143,37 @@ namespace StrikeEleven.Tests.PlayMode
             yield return null;
             yield return null;
         }
+
+        [UnityTest]
+        public IEnumerator FinalPolish_RunInBackgroundAudioAndControlsToggle_AreConfigured()
+        {
+            yield return LoadMatchScene();
+
+            Assert.IsTrue(Application.runInBackground, "Expected runInBackground=true for dual-window 1v1 testing.");
+
+            MatchManager mm = Object.FindFirstObjectByType<MatchManager>();
+            Assert.IsNotNull(mm);
+
+            AudioSource[] sources = mm.GetComponentsInChildren<AudioSource>(includeInactive: true);
+            Assert.GreaterOrEqual(sources.Length, 2, "Expected SFX AudioSource + looping Crowd AudioSource.");
+
+            GameObject overhead = GameObject.Find("OverheadPowerBar");
+            if (overhead == null)
+            {
+                Canvas canvas = Object.FindFirstObjectByType<Canvas>();
+                Assert.IsNotNull(canvas);
+                Transform t = canvas.transform.Find("OverheadPowerBar");
+                Assert.IsNotNull(t, "Missing OverheadPowerBar under MatchHUD_Canvas.");
+                overhead = t.gameObject;
+            }
+            Assert.IsNotNull(overhead);
+            Assert.IsNotNull(GameObject.Find("ControlsHint"), "Missing ControlsHint HUD panel.");
+
+            bool initialScheme = mm.UseWasdControls;
+            mm.ToggleControlsScheme();
+            Assert.AreNotEqual(initialScheme, mm.UseWasdControls);
+            mm.ToggleControlsScheme();
+            Assert.AreEqual(initialScheme, mm.UseWasdControls);
+        }
     }
 }

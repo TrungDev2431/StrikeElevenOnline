@@ -14,6 +14,8 @@ namespace StrikeEleven.Player
         [SerializeField] private PlayerAgent _agent;
         [SerializeField] private BallPhysics _ball;
 
+        public static event System.Action<PlayerAgent> OnAnyTackleExecuted;
+
         private void Awake()
         {
             if (_agent == null) _agent = GetComponent<PlayerAgent>();
@@ -273,6 +275,7 @@ namespace StrikeEleven.Player
             tackleDir.Normalize();
 
             if (!_agent.Motor.TryStartTackle(tackleDir)) return false;
+            OnAnyTackleExecuted?.Invoke(_agent);
 
             float distToBall = Vector3.Distance(transform.position, _ball.Position);
             if (distToBall <= _stats.TackleRadius + 0.55f && _ball.CurrentOwner != _agent)

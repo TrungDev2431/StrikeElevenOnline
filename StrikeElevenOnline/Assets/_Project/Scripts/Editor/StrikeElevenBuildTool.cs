@@ -30,6 +30,7 @@ namespace StrikeEleven.Editor
                 Directory.CreateDirectory(dir);
             }
 
+            PlayerSettings.runInBackground = true;
             var options = new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },

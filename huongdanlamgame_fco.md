@@ -13,7 +13,8 @@
 - [x] **Giai đoạn 4** — `GoalTrigger`, `ProceduralSfxFactory`, `MatchManager`, `MatchHUD`, `StrikeElevenSceneBuilder` full 5v5 (`feat/phase-4-match-loop`, commit `3972c58`)
 - [x] **Giai đoạn 5** — Sửa serialization runtime + TMP Essentials sync import, `14/14` EditMode, `5/5` PlayMode, build Windows x64 `StrikeElevenOnline.exe` (`0 Errors`, `0 Warnings`, `101.4 MB`), `CI Guard PASSED` (`feat/phase-5-tests-build`)
 - [x] **Giai đoạn 6A (Post-MVP — Đồ họa & Gameplay)** — Sân vận động 4 phía + khán giả ăn mừng + đèn pha/LED, cầu thủ 10 khớp procedural animation, texture bóng/lưới PNG, `A` Lob/`Q+W` Loft/`C` Jockey/`ESC` Pause/`Space` Skip Replay, Minimap Radar, Instant Goal Replay, Local Career JSON, Title/Online/Pause shell, `18/18` EditMode, `5/5` PlayMode (`feat/phase-6a-stadium-gameplay`, commit `37b438e`)
-- [x] **Giai đoạn 6B (Post-MVP — Online 1v1 NGO)** — Tích hợp `com.unity.netcode.gameobjects@2.14.0` (`com.unity.transport@2.6.0`), `NetworkPlayerInput`, `NetworkInputBrain`, `NetworkMatchBridge`, `OnlineSessionController`, `NETWORKING.md`, `20/20` EditMode, `8/8` PlayMode, build Windows x64 `StrikeElevenOnline.exe` (`0 Errors`, `0 Warnings`, `103.1 MB`), `CI Guard PASSED` (`feat/phase-6b-online-ngo`)
+- [x] **Giai đoạn 6B (Post-MVP — Online 1v1 NGO)** — Tích hợp `com.unity.netcode.gameobjects@2.14.0` (`com.unity.transport@2.6.0`), `NetworkPlayerInput`, `NetworkInputBrain`, `NetworkMatchBridge`, `OnlineSessionController`, `NETWORKING.md`, `20/20` EditMode, `8/8` PlayMode, build Windows x64 `StrikeElevenOnline.exe` (`0 Errors`, `0 Warnings`, `103.1 MB`), `CI Guard PASSED` (`feat/phase-6b-online-ngo`, commit `9e44cc7`)
+- [x] **Giai đoạn 7 (Audit & Hoàn thiện)** — Rà soát toàn bộ guide: đủ 8 âm thanh procedural (`Whistle`, `Kick`, `FinesseWhoosh`, `TackleSlide`, `PostClang`, `GoalCheer`, `CountdownBeep`, `CrowdAmbience` loop), `OverheadPowerBar`, chuyển đổi phím `ARROWS ↔ WASD` lưu profile, đồng bộ Camera/Radar/HUD cho Client 1v1, `runInBackground = true` (`1280×720` Windowed), 3 Prefab tái sử dụng (`Ball.prefab`, `Player_Home.prefab`, `Player_Away.prefab`), `22/22` EditMode, `9/9` PlayMode, build Windows x64 (`0 Errors`, `0 Warnings`, `103.1 MB`), `CI Guard PASSED` (`feat/phase-7-final-polish`)
 
 ---
 
@@ -149,7 +150,7 @@ Vertical Slice chơi được ngay cho tựa game bóng đá 3D góc nhìn Broad
 
 | Thành phần | Trạng thái hiện tại | Đường dẫn / Ghi chú |
 |---|---|---|
-| **Workspace** | Đã sẵn sàng (trống) | `d:\game\antiCodeGame` |
+| **Workspace** | Đã hoàn tất full source + tests + Win64 build | `d:\game\antiCodeGame\StrikeElevenOnline` (kèm `Builds/StrikeElevenOnline.exe`) |
 | **Unity Editor** | Đã cài sẵn **`6000.1.8f1`** | `D:\UnitySet\6000.1.8f1-x86_64` |
 | **Unity Hub** | Đã cài sẵn | `D:\UnitySet\Unity Hub` |
 | **Git & .NET** | Đã cài sẵn | `git.exe`, `dotnet.exe` trên `PATH` |
@@ -301,11 +302,11 @@ stateDiagram-v2
 
 ```text
 Assets/_Project/
-├── Audio/                      # SFX & Crowd clips + MainAudioMixer.mixer
-├── Materials/                  # URP Lit Materials sinh từ Palette.cs + Ball.physicsMaterial
-├── Prefabs/                    # Player prefab, Ball prefab (nếu tách tái sử dụng)
+├── Audio/                      # (Tùy chọn) AudioMixer / clip Freesound CC0 thay thế procedural SFX
+├── Materials/                  # URP Lit Materials sinh từ Palette.cs + *.asset (Ball/Pitch/Net PhysicsMaterial) + Ball_Pattern.png + GoalNet_Grid.png + MatchPostProfile.asset
+├── Prefabs/                    # Ball.prefab, Player_Home.prefab, Player_Away.prefab
 ├── Scenes/
-│   └── Match5v5.unity          # Scene chính 5v5 Vertical Slice
+│   └── Match5v5.unity          # Scene chính 5v5 Vertical Slice + Stadium + NGO 2.14.0
 ├── ScriptableObjects/          # PitchConfig.asset, BallPhysicsConfig.asset, PlayerStats.asset, MatchRules.asset
 ├── Scripts/
 │   ├── AI/
@@ -320,23 +321,36 @@ Assets/_Project/
 │   │   └── PlayerStatsSO.cs
 │   ├── Core/
 │   │   ├── BroadcastCameraTarget.cs
+│   │   ├── Contracts.cs
+│   │   ├── CrowdCelebrator.cs
 │   │   ├── GameTypes.cs
+│   │   ├── GoalReplayRecorder.cs
 │   │   ├── GoalTrigger.cs
+│   │   ├── LocalCareerProfile.cs
 │   │   ├── MatchManager.cs
 │   │   ├── Palette.cs
+│   │   ├── ProceduralSfxFactory.cs
 │   │   └── TeamManager.cs
 │   ├── Editor/
+│   │   ├── StrikeElevenBuildTool.cs
 │   │   └── StrikeElevenSceneBuilder.cs
+│   ├── Networking/
+│   │   ├── NetworkInputBrain.cs
+│   │   ├── NetworkMatchBridge.cs
+│   │   ├── NetworkPlayerInput.cs
+│   │   └── OnlineSessionController.cs
 │   ├── Player/
+│   │   ├── ArticulatedPlayerAnimator.cs
 │   │   ├── BallActions.cs
 │   │   ├── PlayerAgent.cs
 │   │   ├── PlayerInputBrain.cs
 │   │   └── PlayerMotor.cs
 │   └── UI/
-│       └── MatchHUD.cs
+│       ├── MatchHUD.cs
+│       └── MatchRadarHUD.cs
 └── Tests/
-    ├── EditMode/               # Test công thức Magnus, chấm điểm chuyền, hình học vòng cấm
-    └── PlayMode/               # Test GoalTrigger 1 lần, kickImmunity, GK phát bóng
+    ├── EditMode/               # 22/22 EditMode tests (Magnus, pass scoring, Lob/Q+W, replay, profile, NGO input, 8 SFX)
+    └── PlayMode/               # 9/9 PlayMode tests (scene, goal lock, kick immunity, GK clear, rematch, stadium, pause, NGO Host, polish)
 ```
 
 ### 4.4. Quy ước Sân, Đội hình `1-1-2-1`, Phím điều khiển & Physics Matrix
@@ -351,17 +365,22 @@ Assets/_Project/
 | `MidfielderRight` | 1 | `(-6.5, 0, -7.2)` | `(+6.5, 0, +7.2)` | Kéo biên phải, xâm nhập góc xa |
 | `Forward` | 1 | `(-1.6, 0, 0)` | `(+2.6, 0, 0)` | Đứng giao bóng giữa sân / mũi nhọn |
 
-#### Ma trận phím điều khiển (Chuẩn FC Online — New Input System)
+#### Ma trận phím điều khiển (Chuẩn FC Online — New Input System, có nút đổi `ARROWS ↔ WASD` ngay trong Title/Pause Menu)
 
-| Phím | Khi đang cầm bóng (Offense) | Khi không cầm bóng (Defense) |
-|---|---|---|
-| `WASD` / Arrows | Di chuyển 8 hướng, tự rê bóng trước chân | Di chuyển kèm người 8 hướng |
-| `E` / `Left Shift` | Chạy nước rút (Sprint, tốn Stamina) | Bứt tốc đuổi bóng / áp sát |
-| `Q` | Ra lệnh đồng đội phía trước băng lên chạy chỗ | Đổi sang cầu thủ gần bóng nhất (ưu tiên ngoài GK) |
-| `S` (giữ & thả) | Chuyền sệt thông minh (chấm điểm đồng đội) | Áp sát mềm giữ cự ly (Contain / Soft Press) |
-| `W` (giữ & thả) | Chọc khe đón đầu theo vận tốc đồng đội | Hỗ trợ bọc lót hướng đường chuyền |
-| `D` (giữ & thả) | Sút thường uy lực (Power Bar tỉ lệ lực & độ bổng) | Xoạc đứng tranh bóng (Standing Tackle) |
-| `Z + D` (giữ & thả) | Sút cứa lòng (Finesse) — Magnus xoáy vào góc xa | *(Dự phòng cho Giai đoạn mở rộng: Gọi ép người)* |
+| Phím (Chế độ Arrows mặc định) | Phím (Chế độ WASD) | Khi đang cầm bóng (Offense) | Khi không cầm bóng (Defense) |
+|---|---|---|---|
+| `Arrows` | `WASD` | Di chuyển 8 hướng, tự rê bóng trước chân | Di chuyển kèm người 8 hướng |
+| `E` / `Left Shift` | `Left Shift` | Chạy nước rút (Sprint, tốn Stamina) | Bứt tốc đuổi bóng / áp sát |
+| `C` | `O` | Che bóng / giữ nhịp (Jockey) | Kèm mặt bóng (Jockey strafe) |
+| `Q` | `Q` | Ra lệnh đồng đội phía trước băng lên chạy chỗ | Đổi sang cầu thủ gần bóng nhất (ưu tiên ngoài GK) |
+| `A` (giữ & thả) | `U` (giữ & thả) | Tạt cánh / Chuyền bổng (Lob Pass) | *(Phá bóng khi tranh chấp)* |
+| `S` (giữ & thả) | `J` (giữ & thả) | Chuyền sệt thông minh (chấm điểm đồng đội) | Áp sát mềm giữ cự ly (Contain / Soft Press) |
+| `W` (giữ & thả) | `I` (giữ & thả) | Chọc khe đón đầu theo vận tốc đồng đội | Hỗ trợ bọc lót hướng đường chuyền |
+| `Q + W` (giữ & thả) | `Q + I` (giữ & thả) | Chọc khe bổng (Lofted Through Ball) | — |
+| `D` (giữ & thả) | `K` (giữ & thả) | Sút thường uy lực (Power Bar đáy + trên đầu) | Xoạc đứng tranh bóng (Standing Tackle) |
+| `Z + D` (giữ & thả) | `L + K` (giữ & thả) | Sút cứa lòng (Finesse) — Magnus xoáy vào góc xa | — |
+| `ESC` | `ESC` | Tạm dừng / mở Pause Menu (`Resume`, `Rematch`, `Controls`, `Sound`, `Main Menu`) | — |
+| `Space` / `Enter` | `Space` / `Enter` | Bỏ qua nhanh Replay bàn thắng | — |
 
 #### Layers, Tags & Collision Matrix
 
@@ -375,9 +394,10 @@ Assets/_Project/
 | `11` | `Boundary` | `Ball`, `Player` | Tường vô hình `ArcadeWalls` giữ nhịp trận 5v5 |
 
 **Tags cần có:** `Ball`, `PlayerHome`, `PlayerAway`, `GoalHome`, `GoalAway`.  
-**`PhysicsMaterial` cho Bóng (`BallPhysics.physicsMaterial`):** `dynamicFriction = 0.25`, `staticFriction = 0.20`, `bounciness = 0.62`, `frictionCombine = Average`, `bounceCombine = Maximum`.  
-**`PhysicsMaterial` cho Lưới (`NetPhysics.physicsMaterial`):** `dynamicFriction = 0.6`, `staticFriction = 0.6`, `bounciness = 0.12` (giảm nảy văng ra ngoài khi sút căng).  
-**`PhysicsMaterial` cho Mặt cỏ (`PitchPhysics.physicsMaterial`):** `dynamicFriction = 0.45`, `staticFriction = 0.40`, `bounciness = 0.15`.
+**`PhysicsMaterial` cho Bóng (`BallPhysicsMat.asset`):** `dynamicFriction = 0.25`, `staticFriction = 0.20`, `bounciness = 0.62`, `frictionCombine = Average`, `bounceCombine = Maximum`.  
+**`PhysicsMaterial` cho Lưới (`NetPhysicsMat.asset`):** `dynamicFriction = 0.6`, `staticFriction = 0.6`, `bounciness = 0.12` (giảm nảy văng ra ngoài khi sút căng).  
+**`PhysicsMaterial` cho Mặt cỏ (`PitchPhysicsMat.asset`):** `dynamicFriction = 0.45`, `staticFriction = 0.40`, `bounciness = 0.15`.
+*(Lưu ý Unity 6: dùng đuôi `.asset` thay vì `.physicsMaterial` để tránh cảnh báo `CreateAsset()` khi tạo asset từ script.)*
 
 ---
 ## Chương 5 — Tiến trình Triển khai Chi tiết & Full Code C# (Giai đoạn 0 → 4)
@@ -4239,6 +4259,16 @@ unity build --target StandaloneWindows64 --output-path "Builds/StrikeEleven.exe"
 | **Feedback visibility** | Có ảnh/rung/vệt bóng/banner khi sút căng hoặc ghi bàn? | Ghi bàn mà màn hình đứng yên không phản hồi gì | **≥ 3/5** |
 
 *Tiêu chuẩn "Done":* **6/6 trục ≥ 3/5**, **0 Console Error**, toàn bộ PlayMode/EditMode test Pass, và file build `.exe` tồn tại với dung lượng `> 0 MB`.
+
+**Kết quả Nghiệm thu Thực tế (Phase 7 — Verified):**
+| Hạng mục kiểm chứng | Trạng thái | Chi tiết |
+|---|---|---|
+| **EditMode Tests** | PASS | **`22/22 passed, 0 failed`** (`Logs/phase7_editmode.xml`) |
+| **PlayMode Tests** | PASS | **`9/9 passed, 0 failed`** (`Logs/phase7_playmode.xml`) |
+| **Windows x64 Build** | PASS | `Result=Succeeded`, `Errors=0`, `Warnings=0`, `SizeBytes=103080087` (~103.1 MB) |
+| **CI Guard (`ci_unity_guard.py`)** | PASS | Toàn bộ C#, `.meta`, `manifest.json`, code fences & hygiene sạch |
+| **6 Trục Visual & Audio** | ĐẠT | 0 `Default-Material`, 10 cầu thủ khớp nối + visor, ACES/Bloom/Fog, 8 SFX procedural + Crowd loop, Power Bar đáy + trên đầu, Radar/Title/Pause/Online shell |
+| **Online 1v1 (NGO `2.14.0`)** | ĐẠT | `GlobalObjectIdHash` hợp lệ (`4280375971`), `runInBackground = true`, Host spawn & đồng bộ tỷ số/HUD/Camera/Radar |
 
 ### 7.3. Bảng Xử lý 10 Lỗi Kinh điển của Game Bóng Đá Unity 3D
 

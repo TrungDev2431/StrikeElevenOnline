@@ -197,5 +197,56 @@ namespace StrikeEleven.Tests.EditMode
             Assert.AreEqual(target, ball.IntendedReceiver);
             Assert.Greater(ball.Velocity.x, 8.0f);
         }
+
+        [Test]
+        public void ProceduralSfxFactory_GeneratesAll8ValidClips()
+        {
+            AudioClip[] clips =
+            {
+                ProceduralSfxFactory.CreateWhistleClip(),
+                ProceduralSfxFactory.CreateKickClip(),
+                ProceduralSfxFactory.CreateFinesseWhooshClip(),
+                ProceduralSfxFactory.CreateTackleSlideClip(),
+                ProceduralSfxFactory.CreatePostClangClip(),
+                ProceduralSfxFactory.CreateGoalCheerClip(),
+                ProceduralSfxFactory.CreateCountdownBeepClip(),
+                ProceduralSfxFactory.CreateCrowdAmbienceLoopClip()
+            };
+
+            foreach (AudioClip clip in clips)
+            {
+                Assert.IsNotNull(clip);
+                _created.Add(clip);
+                Assert.Greater(clip.samples, 0, $"Clip {clip.name} has zero samples.");
+                float[] data = new float[clip.samples];
+                Assert.IsTrue(clip.GetData(data, 0));
+                float peak = 0f;
+                for (int i = 0; i < data.Length; i++)
+                {
+                    float a = Mathf.Abs(data[i]);
+                    if (a > peak) peak = a;
+                }
+                Assert.Greater(peak, 0.01f, $"Clip {clip.name} appears silent.");
+            }
+        }
+
+        [Test]
+        public void ControlsToggleAndCareerProfile_PersistsUseWasdSetting()
+        {
+            var go = new GameObject("InputBrain");
+            var brain = go.AddComponent<PlayerInputBrain>();
+            _created.Add(go);
+
+            Assert.IsFalse(brain.UseWasdMovement);
+            brain.SetUseWasdMovement(true);
+            Assert.IsTrue(brain.UseWasdMovement);
+            brain.SetUseWasdMovement(false);
+            Assert.IsFalse(brain.UseWasdMovement);
+
+            var profile = new LocalCareerProfileData { UseWasdControls = true };
+            string json = LocalCareerProfile.Serialize(profile);
+            LocalCareerProfileData copy = LocalCareerProfile.Deserialize(json);
+            Assert.IsTrue(copy.UseWasdControls);
+        }
     }
 }

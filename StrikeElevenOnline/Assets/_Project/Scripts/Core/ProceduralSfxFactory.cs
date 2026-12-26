@@ -93,5 +93,104 @@ namespace StrikeEleven.Core
             clip.SetData(data, 0);
             return clip;
         }
+
+        public static AudioClip CreateFinesseWhooshClip()
+        {
+            float duration = 0.24f;
+            int samples = Mathf.CeilToInt(SampleRate * duration);
+            float[] data = new float[samples];
+            var rng = new System.Random(23);
+            float prev = 0f;
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)SampleRate;
+                float u = t / duration;
+                float env = Mathf.Sin(Mathf.PI * Mathf.Clamp01(u));
+                float raw = (float)rng.NextDouble() * 2f - 1f;
+                prev = prev * 0.72f + raw * 0.28f;
+                float sweep = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(260f, 920f, u) * t) * 0.22f;
+                data[i] = (prev * 0.65f + sweep) * env * 0.55f;
+            }
+
+            AudioClip clip = AudioClip.Create("SFX_FinesseWhoosh", samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        public static AudioClip CreateTackleSlideClip()
+        {
+            float duration = 0.22f;
+            int samples = Mathf.CeilToInt(SampleRate * duration);
+            float[] data = new float[samples];
+            var rng = new System.Random(37);
+            float prev = 0f;
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)SampleRate;
+                float env = Mathf.Clamp01(t / 0.015f) * Mathf.Exp(-t * 10.5f);
+                float raw = (float)rng.NextDouble() * 2f - 1f;
+                prev = prev * 0.55f + raw * 0.45f;
+                float thud = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(140f, 65f, Mathf.Clamp01(t / 0.12f)) * t) * 0.28f;
+                data[i] = (prev * 0.6f + thud) * env * 0.55f;
+            }
+
+            AudioClip clip = AudioClip.Create("SFX_TackleSlide", samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        public static AudioClip CreateCountdownBeepClip()
+        {
+            float duration = 0.11f;
+            int samples = Mathf.CeilToInt(SampleRate * duration);
+            float[] data = new float[samples];
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)SampleRate;
+                float env = Mathf.Clamp01(t / 0.008f) * Mathf.Clamp01((duration - t) / 0.025f);
+                float tone = Mathf.Sin(2f * Mathf.PI * 880f * t) * 0.6f
+                           + Mathf.Sin(2f * Mathf.PI * 1320f * t) * 0.15f;
+                data[i] = tone * env * 0.42f;
+            }
+
+            AudioClip clip = AudioClip.Create("SFX_CountdownBeep", samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        public static AudioClip CreateCrowdAmbienceLoopClip()
+        {
+            float duration = 3.0f;
+            int samples = Mathf.CeilToInt(SampleRate * duration);
+            float[] data = new float[samples];
+            var rng = new System.Random(53);
+            float b0 = 0f, b1 = 0f, b2 = 0f;
+
+            for (int i = 0; i < samples; i++)
+            {
+                float raw = (float)rng.NextDouble() * 2f - 1f;
+                b0 = 0.96f * b0 + raw * 0.04f;
+                b1 = 0.85f * b1 + raw * 0.15f;
+                b2 = 0.50f * b2 + raw * 0.50f;
+                float murmur = b0 * 0.55f + b1 * 0.30f + b2 * 0.08f;
+                float swell = 0.85f + 0.15f * Mathf.Sin(2f * Mathf.PI * (i / (float)samples) * 2f);
+                data[i] = murmur * swell * 0.38f;
+            }
+
+            int fade = Mathf.Min(1024, samples / 8);
+            for (int i = 0; i < fade; i++)
+            {
+                float w = i / (float)fade;
+                data[i] *= w;
+                data[samples - 1 - i] *= w;
+            }
+
+            AudioClip clip = AudioClip.Create("SFX_CrowdAmbience", samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
     }
 }

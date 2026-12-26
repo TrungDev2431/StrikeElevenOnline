@@ -120,6 +120,7 @@ namespace StrikeEleven.Editor
 
         private static void BuildFull5v5SceneInternal()
         {
+            ConfigurePlayerSettings();
             EnsureFolders();
             SetupTagsAndLayers();
             ConfigureCollisionMatrix();
@@ -174,6 +175,12 @@ namespace StrikeEleven.Editor
             var audioSource = matchManager.gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake = false;
 
+            var crowdAudioGo = new GameObject("CrowdAmbienceSource");
+            crowdAudioGo.transform.SetParent(matchManager.transform, false);
+            var crowdAudioSource = crowdAudioGo.AddComponent<AudioSource>();
+            crowdAudioSource.playOnAwake = false;
+            crowdAudioSource.loop = true;
+
             var replayRecorder = new GameObject("GoalReplayRecorder").AddComponent<GoalReplayRecorder>();
             replayRecorder.transform.SetParent(systemsRoot.transform);
 
@@ -198,6 +205,8 @@ namespace StrikeEleven.Editor
             homeTeam.RegisterPlayers(SpawnSquad(TeamSide.Home, homeTeam, awayTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matRing, matRunBadge));
             awayTeam.RegisterPlayers(SpawnSquad(TeamSide.Away, awayTeam, homeTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matRing, matRunBadge));
 
+            SaveReusablePrefabs(ball.gameObject, homeTeam, awayTeam);
+
             replayRecorder.Configure(ball, homeTeam, awayTeam);
             BuildBroadcastCamera(ball.transform, homeTeam, pitch);
 
@@ -206,7 +215,7 @@ namespace StrikeEleven.Editor
 
             matchManager.Configure(
                 pitch, rules, ball, homeTeam, awayTeam, hud,
-                impulseSource, confetti, audioSource, crowd, replayRecorder, startAtTitleMenu: true);
+                impulseSource, confetti, audioSource, crowd, replayRecorder, startAtTitleMenu: true, crowdSource: crowdAudioSource);
 
             var netSessionGo = new GameObject("NetworkSession");
             var utp = netSessionGo.AddComponent<UnityTransport>();
@@ -253,7 +262,37 @@ namespace StrikeEleven.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
 
-            Debug.Log($"[StrikeEleven][Phase6B] Built full stadium 5v5 + NGO 2.14.0 scene at {ScenePath} successfully.");
+            Debug.Log($"[StrikeEleven][Phase7] Built full stadium 5v5 + NGO 2.14.0 + polish scene at {ScenePath} successfully.");
+        }
+
+        private static void ConfigurePlayerSettings()
+        {
+            PlayerSettings.companyName = "StrikeElevenStudio";
+            PlayerSettings.productName = "StrikeEleven Online";
+            PlayerSettings.runInBackground = true;
+            PlayerSettings.defaultScreenWidth = 1280;
+            PlayerSettings.defaultScreenHeight = 720;
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.resizableWindow = true;
+        }
+
+        private static void SaveReusablePrefabs(GameObject ballGo, TeamManager homeTeam, TeamManager awayTeam)
+        {
+            string prefabDir = RootPath + "/Prefabs";
+            if (ballGo != null)
+            {
+                PrefabUtility.SaveAsPrefabAsset(ballGo, $"{prefabDir}/Ball.prefab");
+            }
+            PlayerAgent homeSample = homeTeam != null ? homeTeam.FindByRole(PlayerRole.Forward) : null;
+            if (homeSample != null)
+            {
+                PrefabUtility.SaveAsPrefabAsset(homeSample.gameObject, $"{prefabDir}/Player_Home.prefab");
+            }
+            PlayerAgent awaySample = awayTeam != null ? awayTeam.FindByRole(PlayerRole.Forward) : null;
+            if (awaySample != null)
+            {
+                PrefabUtility.SaveAsPrefabAsset(awaySample.gameObject, $"{prefabDir}/Player_Away.prefab");
+            }
         }
 
         private static void MarkDirtyRecursive(
@@ -974,7 +1013,7 @@ namespace StrikeEleven.Editor
             stLabel.rectTransform.anchorMax = Vector2.zero;
 
             var hintBg = CreatePanel(canvasGo.transform, "ControlsHint", new Vector2(1f, 0f), new Vector2(-280f, 48f), new Vector2(520f, 54f), Palette.HudPanel);
-            CreateText(hintBg.transform, "HintText", "Arrows Move | E Sprint | C Jockey | Q Switch/Run | Q+W Loft | A Lob | S Pass | W Through | D Shoot | Z+D Finesse | ESC Pause", 12, Palette.HudText, Vector2.zero, new Vector2(500f, 46f), font);
+            var hintText = CreateText(hintBg.transform, "HintText", "Arrows Move | E Sprint | C Jockey | Q Switch/Run | Q+W Loft | A Lob | S Pass | W Through | D Shoot | Z+D Finesse | ESC Pause", 12, Palette.HudText, Vector2.zero, new Vector2(500f, 46f), font);
 
             // Minimap Radar (bottom center)
             var radarBg = CreatePanel(canvasGo.transform, "RadarPanel", new Vector2(0.5f, 0f), new Vector2(0f, 88f), new Vector2(240f, 150f), Palette.HudPanel);
@@ -996,6 +1035,10 @@ namespace StrikeEleven.Editor
             var pwBg = CreatePanel(canvasGo.transform, "PowerBarBg", new Vector2(0.5f, 0f), new Vector2(0f, 182f), new Vector2(340f, 26f), Palette.HudPanel);
             var pwFill = CreateFillBar(pwBg.transform, "PowerFill", fillSprite, Palette.PowerLow);
             pwBg.SetActive(false);
+
+            var overheadBg = CreatePanel(canvasGo.transform, "OverheadPowerBar", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(78f, 11f), Palette.HudPanel);
+            var overheadFill = CreateFillBar(overheadBg.transform, "OverheadPowerFill", fillSprite, Palette.PowerLow);
+            overheadBg.SetActive(false);
 
             var finesse = CreateText(canvasGo.transform, "FinesseBadge", "FINESSE [Z]", 20, Palette.AccentGold, new Vector2(0f, -330f), new Vector2(240f, 32f), font);
             finesse.gameObject.SetActive(false);
@@ -1021,10 +1064,11 @@ namespace StrikeEleven.Editor
             var titlePanel = CreatePanel(canvasGo.transform, "TitleMenuPanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760f, 540f), Palette.HudPanel);
             CreateText(titlePanel.transform, "GameTitle", "STRIKE ELEVEN ONLINE", 48, Palette.AccentGold, new Vector2(0f, 190f), new Vector2(700f, 70f), font);
             var careerTxt = CreateText(titlePanel.transform, "CareerStatsText", "Career: 0W - 0D - 0L | Goals: 0:0", 22, Palette.ActiveRing, new Vector2(0f, 130f), new Vector2(640f, 36f), font);
-            var playBtn = CreateButton(titlePanel.transform, "PlayVsAiButton", "PLAY VS AI (5v5)", new Vector2(0f, 45f), new Vector2(360f, 64f), Palette.HomePrimary, 26, font);
-            var onlineBtn = CreateButton(titlePanel.transform, "Online1v1Button", "ONLINE 1v1 (HOST / JOIN)", new Vector2(0f, -35f), new Vector2(360f, 64f), Palette.AwayPrimary, 22, font);
-            var titleMuteBtn = CreateButton(titlePanel.transform, "TitleMuteButton", "SOUND: ON", new Vector2(-105f, -120f), new Vector2(180f, 54f), Palette.HudBorder, 20, font);
-            var quitBtn = CreateButton(titlePanel.transform, "QuitButton", "QUIT", new Vector2(105f, -120f), new Vector2(180f, 54f), Palette.HudBorder, 20, font);
+            var playBtn = CreateButton(titlePanel.transform, "PlayVsAiButton", "PLAY VS AI (5v5)", new Vector2(0f, 55f), new Vector2(360f, 60f), Palette.HomePrimary, 26, font);
+            var onlineBtn = CreateButton(titlePanel.transform, "Online1v1Button", "ONLINE 1v1 (HOST / JOIN)", new Vector2(0f, -18f), new Vector2(360f, 60f), Palette.AwayPrimary, 22, font);
+            var titleControlsBtn = CreateButton(titlePanel.transform, "TitleControlsButton", "CONTROLS: ARROWS", new Vector2(0f, -88f), new Vector2(360f, 48f), Palette.HudBorder, 19, font);
+            var titleMuteBtn = CreateButton(titlePanel.transform, "TitleMuteButton", "SOUND: ON", new Vector2(-95f, -152f), new Vector2(170f, 48f), Palette.HudBorder, 19, font);
+            var quitBtn = CreateButton(titlePanel.transform, "QuitButton", "QUIT", new Vector2(95f, -152f), new Vector2(170f, 48f), Palette.HudBorder, 19, font);
 
             // Online Sub-panel
             var onlinePanel = CreatePanel(titlePanel.transform, "OnlinePanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(660f, 420f), Palette.HudPanel);
@@ -1037,12 +1081,13 @@ namespace StrikeEleven.Editor
             onlinePanel.SetActive(false);
 
             // Pause Overlay
-            var pausePanel = CreatePanel(canvasGo.transform, "PausePanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(460f, 380f), Palette.HudPanel);
-            CreateText(pausePanel.transform, "PauseTitle", "PAUSED", 38, Palette.AccentGold, new Vector2(0f, 130f), new Vector2(380f, 54f), font);
-            var resumeBtn = CreateButton(pausePanel.transform, "ResumeButton", "RESUME", new Vector2(0f, 52f), new Vector2(280f, 54f), Palette.HomePrimary, 22, font);
-            var pauseRematchBtn = CreateButton(pausePanel.transform, "PauseRematchButton", "REMATCH", new Vector2(0f, -16f), new Vector2(280f, 54f), Palette.HudBorder, 22, font);
-            var pauseMuteBtn = CreateButton(pausePanel.transform, "PauseMuteButton", "SOUND: ON", new Vector2(0f, -82f), new Vector2(280f, 50f), Palette.HudBorder, 20, font);
-            var mainMenuBtn = CreateButton(pausePanel.transform, "MainMenuButton", "MAIN MENU", new Vector2(0f, -144f), new Vector2(280f, 50f), Palette.AwayPrimary, 20, font);
+            var pausePanel = CreatePanel(canvasGo.transform, "PausePanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(460f, 440f), Palette.HudPanel);
+            CreateText(pausePanel.transform, "PauseTitle", "PAUSED", 38, Palette.AccentGold, new Vector2(0f, 165f), new Vector2(380f, 54f), font);
+            var resumeBtn = CreateButton(pausePanel.transform, "ResumeButton", "RESUME", new Vector2(0f, 90f), new Vector2(280f, 52f), Palette.HomePrimary, 22, font);
+            var pauseRematchBtn = CreateButton(pausePanel.transform, "PauseRematchButton", "REMATCH", new Vector2(0f, 24f), new Vector2(280f, 52f), Palette.HudBorder, 22, font);
+            var pauseControlsBtn = CreateButton(pausePanel.transform, "PauseControlsButton", "CONTROLS: ARROWS", new Vector2(0f, -38f), new Vector2(280f, 48f), Palette.HudBorder, 19, font);
+            var pauseMuteBtn = CreateButton(pausePanel.transform, "PauseMuteButton", "SOUND: ON", new Vector2(0f, -98f), new Vector2(280f, 48f), Palette.HudBorder, 19, font);
+            var mainMenuBtn = CreateButton(pausePanel.transform, "MainMenuButton", "MAIN MENU", new Vector2(0f, -158f), new Vector2(280f, 48f), Palette.AwayPrimary, 19, font);
             pausePanel.SetActive(false);
 
             hud.Wire(mm, scoreTxt, clockTxt, stFill, pwFill, pwBg, finesse, countdown, goalRoot, goalTxt, replayBadge, ftPanel, ftScore, ftStats, rematchBtn);
@@ -1052,6 +1097,14 @@ namespace StrikeEleven.Editor
                 onlinePanel, ipInput, hostBtn, joinBtn, backBtn, onlineStatus,
                 pausePanel, resumeBtn, pauseRematchBtn, mainMenuBtn,
                 pauseMuteBtn, pauseMuteBtn.GetComponentInChildren<TextMeshProUGUI>());
+            hud.WirePolishExtras(
+                overheadBg.GetComponent<RectTransform>(),
+                overheadFill,
+                hintText,
+                titleControlsBtn,
+                titleControlsBtn.GetComponentInChildren<TextMeshProUGUI>(),
+                pauseControlsBtn,
+                pauseControlsBtn.GetComponentInChildren<TextMeshProUGUI>());
             return hud;
         }
 

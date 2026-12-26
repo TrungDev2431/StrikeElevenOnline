@@ -37,6 +37,11 @@ namespace StrikeEleven.Core
             _secondaryTarget = secondaryTarget;
         }
 
+        public void SetTrackedTeam(TeamManager team)
+        {
+            _trackedTeam = team;
+        }
+
         private void LateUpdate()
         {
             if (_primaryTarget == null || _pitch == null) return;

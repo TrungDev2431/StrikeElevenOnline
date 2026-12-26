@@ -14,6 +14,7 @@ namespace StrikeEleven.Core
         public int GoalsFor;
         public int GoalsAgainst;
         public bool AudioMuted;
+        public bool UseWasdControls;
     }
 
     public static class LocalCareerProfile

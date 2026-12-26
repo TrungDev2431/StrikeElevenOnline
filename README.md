@@ -3,18 +3,32 @@
 Vertical Slice game bóng đá 3D góc nhìn Broadcast **5v5** lấy cảm hứng từ **FC Online (Garena)**, xây dựng trên **Unity 6 (`6000.1.8f1`) — URP 17 — Cinemachine 3.x — New Input System — uGUI/TextMeshPro**.
 
 - Tài liệu thiết kế & full code hướng dẫn từng bước: [huongdanlamgame_fco.md](huongdanlamgame_fco.md)
-- Định hướng tài nguyên: **100% miễn phí / CC0 / mã nguồn mở** (Unity Personal, Blender, Kenney, Quaternius, Mixamo, Poly Haven, Freesound CC0, Google Fonts).
+- Tài liệu quyết định mạng NGO 2.14.0 (1v1 Online): [StrikeElevenOnline/NETWORKING.md](StrikeElevenOnline/NETWORKING.md)
+- Định hướng tài nguyên: **100% miễn phí / CC0 / mã nguồn mở** (Unity Personal, NGO 2.14.0, Blender, Kenney, Quaternius, Mixamo, Poly Haven, Freesound CC0, Google Fonts).
+
+---
+
+## Chơi nhanh (Offline 5v5 & Online 1v1)
+
+- **File chạy:** `StrikeElevenOnline/Builds/StrikeElevenOnline.exe` (`1280×720` Windowed, `runInBackground = true`).
+- **Offline 5v5:** Chọn **PLAY VS AI (5v5)**. Hỗ trợ chuyển đổi phím **`CONTROLS: ARROWS ↔ WASD`** trực tiếp trong Title/Pause Menu:
+  - Mặc định FC Online PC (`Arrows`): `E`/`Shift` Sprint · `C` Jockey · `Q` Đổi người/Gọi chạy chỗ · `A` Tạt/Lob · `S` Chuyền sệt · `W` Chọc khe · `Q+W` Chọc khe bổng · `D` Sút/Xoạc · `Z+D` Cứa lòng · `ESC` Tạm dừng · `Space`/`Enter` Bỏ qua Replay.
+- **Online 1v1 (2 cửa sổ hoặc LAN):** Mở 2 bản `StrikeElevenOnline.exe` → Cửa sổ 1 chọn **ONLINE 1v1 → HOST MATCH (PORT 7777)** → Cửa sổ 2 giữ `127.0.0.1` (hoặc nhập IP LAN Host) chọn **JOIN MATCH**.
 
 ---
 
 ## Quy trình Git (Khuyến nghị)
 
 1. Giữ nhánh `main` luôn xanh CI.
-2. Mỗi giai đoạn code trên 1 nhánh riêng:
-   - `feat/phase-1-pitch`
-   - `feat/phase-2-physics`
-   - `feat/phase-3-ai`
-   - `feat/phase-4-match-loop`
+2. Mỗi giai đoạn code trên 1 nhánh riêng (đã hoàn tất & push):
+   - `feat/phase-1-pitch` — Sân `48×30`, Broadcast Camera CM3, Config SOs
+   - `feat/phase-2-physics` — `BallPhysics` (Magnus), `PlayerMotor`, `BallActions`
+   - `feat/phase-3-ai` — `PlayerInputBrain`, `TeamManager`, `OutfieldAIBrain`, `GoalkeeperAI`
+   - `feat/phase-4-match-loop` — `MatchManager`, `MatchHUD`, `StrikeElevenSceneBuilder`
+   - `feat/phase-5-tests-build` — Serialization fix, TMP Essentials, PlayMode tests & Win64 build
+   - `feat/phase-6a-stadium-gameplay` — Sân vận động 4 phía, cầu thủ 10 khớp, Lob/`Q+W`/Jockey, Radar, Replay, Title/Pause shell
+   - `feat/phase-6b-online-ngo` — NGO `2.14.0` Listen Server 1v1 + `NETWORKING.md`
+   - `feat/phase-7-final-polish` — 8 procedural SFX + crowd loop, Overhead Power Bar, `ARROWS ↔ WASD` toggle, Prefabs, `runInBackground = true`, đồng bộ tài liệu (`22/22` EditMode, `9/9` PlayMode, `0 Errors/0 Warnings`)
 3. Chạy kiểm tra nhanh trước khi push:
    ```powershell
    python scripts/ci_unity_guard.py

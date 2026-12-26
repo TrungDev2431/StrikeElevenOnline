@@ -41,6 +41,7 @@ namespace StrikeEleven.Player
         private bool _qUsedForLoft;
 
         public bool IsHumanControlled => true;
+        public bool UseWasdMovement => _useWasdMovement;
         public bool IsCharging => _activeCharge != ChargeAction.None;
         public float ChargeNormalized
         {
@@ -53,6 +54,13 @@ namespace StrikeEleven.Player
         public bool IsFinesseModifierHeld => _finesseAction != null && _finesseAction.IsPressed();
         public bool IsPausePressedThisFrame => _pauseAction != null && _pauseAction.WasPressedThisFrame();
         public bool IsSkipReplayPressedThisFrame => _skipReplayAction != null && _skipReplayAction.WasPressedThisFrame();
+
+        public void SetUseWasdMovement(bool useWasd)
+        {
+            _useWasdMovement = useWasd;
+            CancelCharge();
+            BuildInputActions();
+        }
 
         private void Awake()
         {
