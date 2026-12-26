@@ -10,28 +10,34 @@ namespace StrikeEleven.Player
     {
         [SerializeField] private TeamSide _teamSide;
         [SerializeField] private PlayerRole _role;
+        [SerializeField] private MonoBehaviour _teamBehaviour;
+        [SerializeField] private MonoBehaviour _opponentTeamBehaviour;
+        [SerializeField] private BallPhysics _ball;
+        [SerializeField] private PitchConfigSO _pitch;
+        [SerializeField] private PlayerStatsSO _stats;
+        [SerializeField] private MonoBehaviour _defaultAiBrainBehaviour;
         [SerializeField] private GameObject _activeRing;
         [SerializeField] private GameObject _runBadge;
         [SerializeField] private Transform _visualRoot;
 
         private PlayerMotor _motor;
         private BallActions _actions;
-        private BallPhysics _ball;
-        private PitchConfigSO _pitch;
-        private PlayerStatsSO _stats;
+        private ITeamContext _teamOverride;
+        private ITeamContext _opponentTeamOverride;
+        private IPlayerBrain _defaultAiBrainOverride;
         private IPlayerBrain _activeBrain;
-        private IPlayerBrain _defaultAiBrain;
 
         public TeamSide TeamSide => _teamSide;
         public PlayerRole Role => _role;
-        public ITeamContext Team { get; private set; }
-        public ITeamContext OpponentTeam { get; private set; }
+        public ITeamContext Team => _teamOverride ?? (_teamBehaviour as ITeamContext);
+        public ITeamContext OpponentTeam => _opponentTeamOverride ?? (_opponentTeamBehaviour as ITeamContext);
         public PlayerMotor Motor => _motor != null ? _motor : (_motor = GetComponent<PlayerMotor>());
         public BallActions Actions => _actions != null ? _actions : (_actions = GetComponent<BallActions>());
         public BallPhysics Ball => _ball;
         public PitchConfigSO Pitch => _pitch;
         public PlayerStatsSO Stats => _stats;
         public IPlayerBrain ActiveBrain => _activeBrain;
+        private IPlayerBrain DefaultAiBrain => _defaultAiBrainOverride ?? (_defaultAiBrainBehaviour as IPlayerBrain);
         public Vector3 FormationAnchor { get; private set; }
         public bool IsHoldingBallInHands { get; private set; }
         public bool IsHumanControlled => _activeBrain != null && _activeBrain.IsHumanControlled;
@@ -43,8 +49,19 @@ namespace StrikeEleven.Player
         private void Awake()
         {
             CacheComponents();
+            if (_pitch != null)
+            {
+                FormationAnchor = _pitch.GetKickoffPosition(_teamSide, _role);
+            }
             if (_activeRing != null) _activeRing.SetActive(false);
             if (_runBadge != null) _runBadge.SetActive(false);
+
+            IPlayerBrain defaultBrain = DefaultAiBrain;
+            if (_activeBrain == null && defaultBrain != null)
+            {
+                defaultBrain.Bind(this);
+                SetBrain(defaultBrain);
+            }
         }
 
         private void CacheComponents()
@@ -70,15 +87,18 @@ namespace StrikeEleven.Player
             CacheComponents();
             _teamSide = side;
             _role = role;
-            Team = team;
-            OpponentTeam = opponentTeam;
+            _teamOverride = team;
+            _teamBehaviour = team as MonoBehaviour;
+            _opponentTeamOverride = opponentTeam;
+            _opponentTeamBehaviour = opponentTeam as MonoBehaviour;
             _ball = ball;
             _pitch = pitch;
             _stats = stats;
+            _defaultAiBrainOverride = defaultAiBrain;
+            _defaultAiBrainBehaviour = defaultAiBrain as MonoBehaviour;
             _activeRing = activeRing;
             _runBadge = runBadge;
             _visualRoot = visualRoot;
-            _defaultAiBrain = defaultAiBrain;
 
             if (_pitch != null)
             {
@@ -88,10 +108,10 @@ namespace StrikeEleven.Player
             if (_motor != null) _motor.Configure(stats, visualRoot);
             if (_actions != null) _actions.Initialize(this, ball, pitch, ballConfig, stats);
 
-            if (_defaultAiBrain != null)
+            if (defaultAiBrain != null)
             {
-                _defaultAiBrain.Bind(this);
-                SetBrain(_defaultAiBrain);
+                defaultAiBrain.Bind(this);
+                SetBrain(defaultAiBrain);
             }
         }
 
@@ -114,7 +134,7 @@ namespace StrikeEleven.Player
 
         public void RestoreDefaultAIBrain()
         {
-            SetBrain(_defaultAiBrain);
+            SetBrain(DefaultAiBrain);
         }
 
         public void SetHoldingBallInHands(bool holding)

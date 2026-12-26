@@ -10,8 +10,8 @@
 - [x] **Giai đoạn 1** — Project Unity `6000.1.8f1` URP 17, Cinemachine `3.1.8`, Config SOs, sân `48×30`, Broadcast Camera CM3, 6/6 EditMode tests (`feat/phase-1-pitch`, commit `b67b1d4`)
 - [x] **Giai đoạn 2** — `Contracts`, `BallPhysics` (Magnus), `PlayerMotor`, `BallActions`, `PlayerAgent`, sửa warning `.physicsMaterial` → `.asset`, 10/10 EditMode tests (`feat/phase-2-physics`, commit `99abfe4`)
 - [x] **Giai đoạn 3** — `PlayerInputBrain`, `TeamManager` anti-clumping, `OutfieldAIBrain`, `GoalkeeperAI`, 14/14 EditMode tests (`feat/phase-3-ai`, commit `cbb46f7`)
-- [x] **Giai đoạn 4** — `GoalTrigger`, `ProceduralSfxFactory`, `MatchManager`, `MatchHUD`, `StrikeElevenSceneBuilder` full 5v5 + TMP Essentials (`feat/phase-4-match-loop`)
-- [ ] **Giai đoạn 5** — PlayMode tests, Windows x64 Build Proof, CI Guard (`feat/phase-5-tests-build`)
+- [x] **Giai đoạn 4** — `GoalTrigger`, `ProceduralSfxFactory`, `MatchManager`, `MatchHUD`, `StrikeElevenSceneBuilder` full 5v5 (`feat/phase-4-match-loop`, commit `3972c58`)
+- [x] **Giai đoạn 5** — Sửa serialization runtime + TMP Essentials sync import, `14/14` EditMode, `5/5` PlayMode, build Windows x64 `StrikeElevenOnline.exe` (`0 Errors`, `0 Warnings`, `101.4 MB`), `CI Guard PASSED` (`feat/phase-5-tests-build`)
 - [ ] **Giai đoạn 6 (Post-MVP)** — Model 3D Blender/CC0, Animation Mixamo, Online Multiplayer & UGS
 
 ---
@@ -4204,7 +4204,7 @@ Tạo `Assets/_Project/Audio/MainAudioMixer.mixer` gồm các nhóm:
 
 ---
 
-## Chương 7 — Kiểm thử Tự động, Visual Scorecard & Troubleshooting (Giai đoạn 5)
+## [x] Chương 7 — Kiểm thử Tự động, Visual Scorecard & Troubleshooting (Giai đoạn 5)
 
 ### 7.1. Danh sách Test Case nên viết trong `Assets/_Project/Tests/`
 

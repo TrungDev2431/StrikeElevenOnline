@@ -30,7 +30,7 @@ namespace StrikeEleven.UI
         [SerializeField] private TextMeshProUGUI _fullTimeStatsText;
         [SerializeField] private Button _rematchButton;
 
-        private MatchManager _matchManager;
+        [SerializeField] private MatchManager _matchManager;
         private Coroutine _goalAnimRoutine;
 
         public void Wire(

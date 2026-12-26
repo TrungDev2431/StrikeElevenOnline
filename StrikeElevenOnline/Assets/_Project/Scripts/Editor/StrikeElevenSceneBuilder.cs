@@ -26,6 +26,8 @@ namespace StrikeEleven.Editor
         private const string RootPath = "Assets/_Project";
         private const string ScenePath = RootPath + "/Scenes/Match5v5.unity";
 
+        private static double _tmpDeadline;
+
         public static void ImportTmpEssentialsBatch()
         {
             if (AssetDatabase.IsValidFolder("Assets/TextMesh Pro"))
@@ -47,11 +49,60 @@ namespace StrikeEleven.Editor
                 return;
             }
 
+            AssetDatabase.importPackageCompleted += OnTmpPackageCompleted;
+            AssetDatabase.importPackageFailed += OnTmpPackageFailed;
+            AssetDatabase.importPackageCancelled += OnTmpPackageCancelled;
+            _tmpDeadline = EditorApplication.timeSinceStartup + 60.0;
+            EditorApplication.update += PollTmpImportTimeout;
+
+            Debug.Log($"[StrikeEleven] Starting TMP import from {matches[0]}");
             AssetDatabase.ImportPackage(matches[0], interactive: false);
+        }
+
+        private static void UnhookTmpCallbacks()
+        {
+            AssetDatabase.importPackageCompleted -= OnTmpPackageCompleted;
+            AssetDatabase.importPackageFailed -= OnTmpPackageFailed;
+            AssetDatabase.importPackageCancelled -= OnTmpPackageCancelled;
+            EditorApplication.update -= PollTmpImportTimeout;
+        }
+
+        private static void OnTmpPackageCompleted(string packageName)
+        {
+            UnhookTmpCallbacks();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
-            Debug.Log($"[StrikeEleven] Imported TMP Essentials from {matches[0]}");
+            Debug.Log($"[StrikeEleven] TMP import completed: {packageName}");
             if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
+        private static void OnTmpPackageFailed(string packageName, string errorMessage)
+        {
+            UnhookTmpCallbacks();
+            Debug.LogError($"[StrikeEleven] TMP import failed ({packageName}): {errorMessage}");
+            if (Application.isBatchMode) EditorApplication.Exit(1);
+        }
+
+        private static void OnTmpPackageCancelled(string packageName)
+        {
+            UnhookTmpCallbacks();
+            Debug.LogError($"[StrikeEleven] TMP import cancelled: {packageName}");
+            if (Application.isBatchMode) EditorApplication.Exit(1);
+        }
+
+        private static void PollTmpImportTimeout()
+        {
+            if (AssetDatabase.IsValidFolder("Assets/TextMesh Pro"))
+            {
+                OnTmpPackageCompleted("TMP Essential Resources (folder detected)");
+                return;
+            }
+            if (EditorApplication.timeSinceStartup > _tmpDeadline)
+            {
+                UnhookTmpCallbacks();
+                Debug.LogError("[StrikeEleven] Timed out waiting for TMP Essential Resources import.");
+                if (Application.isBatchMode) EditorApplication.Exit(2);
+            }
         }
 
         [MenuItem("StrikeEleven/Build 5v5 Vertical Slice Scene")]
@@ -139,6 +190,22 @@ namespace StrikeEleven.Editor
             EnsureEventSystem();
 
             matchManager.Configure(pitch, rules, ball, homeTeam, awayTeam, hud, impulseSource, confetti, audioSource);
+
+            EditorUtility.SetDirty(matchManager);
+            EditorUtility.SetDirty(homeTeam);
+            EditorUtility.SetDirty(awayTeam);
+            EditorUtility.SetDirty(ball);
+            EditorUtility.SetDirty(hud);
+            foreach (var p in homeTeam.Players)
+            {
+                EditorUtility.SetDirty(p);
+                EditorUtility.SetDirty(p.Actions);
+            }
+            foreach (var p in awayTeam.Players)
+            {
+                EditorUtility.SetDirty(p);
+                EditorUtility.SetDirty(p.Actions);
+            }
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(scene, ScenePath);

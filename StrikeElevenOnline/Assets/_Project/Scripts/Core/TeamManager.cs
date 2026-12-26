@@ -10,15 +10,14 @@ namespace StrikeEleven.Core
 {
     public class TeamManager : MonoBehaviour, ITeamContext
     {
-        private readonly List<PlayerAgent> _players = new List<PlayerAgent>(5);
-
-        private TeamSide _side;
-        private bool _isHumanTeam;
-        private TeamManager _opponent;
-        private BallPhysics _ball;
-        private PitchConfigSO _pitch;
-        private PlayerStatsSO _stats;
-        private PlayerInputBrain _inputBrain;
+        [SerializeField] private List<PlayerAgent> _players = new List<PlayerAgent>(5);
+        [SerializeField] private TeamSide _side;
+        [SerializeField] private bool _isHumanTeam;
+        [SerializeField] private TeamManager _opponent;
+        [SerializeField] private BallPhysics _ball;
+        [SerializeField] private PitchConfigSO _pitch;
+        [SerializeField] private PlayerStatsSO _stats;
+        [SerializeField] private PlayerInputBrain _inputBrain;
 
         public TeamSide Side => _side;
         public bool IsHumanTeam => _isHumanTeam;
@@ -57,8 +56,7 @@ namespace StrikeEleven.Core
 
         public void RegisterPlayers(List<PlayerAgent> players)
         {
-            _players.Clear();
-            _players.AddRange(players);
+            _players = new List<PlayerAgent>(players);
         }
 
         public void SetMatchPlayable(bool playable)
@@ -70,6 +68,7 @@ namespace StrikeEleven.Core
         {
             for (int i = 0; i < _players.Count; i++)
             {
+                if (_players[i] == null) continue;
                 _players[i].RestoreDefaultAIBrain();
                 _players[i].DefensiveRole = DefensiveAssignment.None;
                 _players[i].ResetToKickoff();
@@ -103,7 +102,7 @@ namespace StrikeEleven.Core
 
         public void NotifyPassSent(PlayerAgent receiver)
         {
-            if (_isHumanTeam && receiver != null && receiver.TeamSide == _side)
+            if (_isHumanTeam && receiver != null && receiver.TeamSide == _side && receiver.Role != PlayerRole.Goalkeeper)
             {
                 ForceActivePlayer(receiver);
             }
@@ -112,6 +111,8 @@ namespace StrikeEleven.Core
         public void NotifyPossessionGained(PlayerAgent owner)
         {
             if (owner == null || owner.TeamSide != _side) return;
+            // Giu GoalkeeperAI hoat dong de tu dong giu bong 1.2s va phat bong cho dong doi
+            if (owner.Role == PlayerRole.Goalkeeper) return;
             if (_isHumanTeam)
             {
                 ForceActivePlayer(owner);
@@ -129,7 +130,7 @@ namespace StrikeEleven.Core
             for (int i = 0; i < _players.Count; i++)
             {
                 PlayerAgent p = _players[i];
-                if (p == exclude || p.Role == PlayerRole.Goalkeeper) continue;
+                if (p == null || p == exclude || p.Role == PlayerRole.Goalkeeper) continue;
 
                 float d = Vector3.Distance(p.transform.position, refPos);
                 if (d < bestDist)
@@ -163,7 +164,7 @@ namespace StrikeEleven.Core
             for (int i = 0; i < _players.Count; i++)
             {
                 PlayerAgent mate = _players[i];
-                if (mate == carrier || mate.Role == PlayerRole.Goalkeeper) continue;
+                if (mate == null || mate == carrier || mate.Role == PlayerRole.Goalkeeper) continue;
 
                 Vector3 toMate = mate.transform.position - carrier.transform.position;
                 toMate.y = 0f;
@@ -197,7 +198,7 @@ namespace StrikeEleven.Core
         {
             for (int i = 0; i < _players.Count; i++)
             {
-                if (_players[i].Role == role) return _players[i];
+                if (_players[i] != null && _players[i].Role == role) return _players[i];
             }
             return null;
         }
@@ -209,7 +210,7 @@ namespace StrikeEleven.Core
             bool teamHasBall = BallCarrier != null;
             for (int i = 0; i < _players.Count; i++)
             {
-                _players[i].DefensiveRole = DefensiveAssignment.None;
+                if (_players[i] != null) _players[i].DefensiveRole = DefensiveAssignment.None;
             }
 
             if (teamHasBall) return;
@@ -218,7 +219,7 @@ namespace StrikeEleven.Core
             for (int i = 0; i < _players.Count; i++)
             {
                 PlayerAgent p = _players[i];
-                if (p.Role == PlayerRole.Goalkeeper || p.IsHumanControlled) continue;
+                if (p == null || p.Role == PlayerRole.Goalkeeper || p.IsHumanControlled) continue;
                 candidates.Add(p);
             }
 

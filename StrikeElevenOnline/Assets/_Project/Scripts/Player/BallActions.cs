@@ -11,9 +11,14 @@ namespace StrikeEleven.Player
         [SerializeField] private PitchConfigSO _pitch;
         [SerializeField] private BallPhysicsConfigSO _ballConfig;
         [SerializeField] private PlayerStatsSO _stats;
+        [SerializeField] private PlayerAgent _agent;
+        [SerializeField] private BallPhysics _ball;
 
-        private PlayerAgent _agent;
-        private BallPhysics _ball;
+        private void Awake()
+        {
+            if (_agent == null) _agent = GetComponent<PlayerAgent>();
+            if (_ball == null && _agent != null) _ball = _agent.Ball;
+        }
 
         public void Initialize(
             PlayerAgent agent,
