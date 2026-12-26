@@ -7,17 +7,28 @@ namespace StrikeEleven.Core
     {
         [SerializeField] private Transform _primaryTarget;
         [SerializeField] private Transform _secondaryTarget;
+        [SerializeField] private TeamManager _trackedTeam;
         [SerializeField] private PitchConfigSO _pitch;
         [SerializeField, Range(0f, 1f)] private float _primaryWeight = 0.78f;
         [SerializeField] private float _smoothSpeed = 8f;
 
         public Transform PrimaryTarget => _primaryTarget;
-        public Transform SecondaryTarget => _secondaryTarget;
+        public Transform SecondaryTarget => _trackedTeam != null && _trackedTeam.ActivePlayer != null
+            ? _trackedTeam.ActivePlayer.transform
+            : _secondaryTarget;
 
         public void Configure(Transform primaryTarget, Transform secondaryTarget, PitchConfigSO pitch)
         {
             _primaryTarget = primaryTarget;
             _secondaryTarget = secondaryTarget;
+            _pitch = pitch;
+        }
+
+        public void ConfigureWithTeam(Transform primaryTarget, TeamManager trackedTeam, PitchConfigSO pitch)
+        {
+            _primaryTarget = primaryTarget;
+            _trackedTeam = trackedTeam;
+            _secondaryTarget = null;
             _pitch = pitch;
         }
 
@@ -31,9 +42,10 @@ namespace StrikeEleven.Core
             if (_primaryTarget == null || _pitch == null) return;
 
             Vector3 focus = _primaryTarget.position;
-            if (_secondaryTarget != null)
+            Transform sec = SecondaryTarget;
+            if (sec != null)
             {
-                focus = Vector3.Lerp(_secondaryTarget.position, _primaryTarget.position, _primaryWeight);
+                focus = Vector3.Lerp(sec.position, _primaryTarget.position, _primaryWeight);
             }
 
             focus.x = Mathf.Clamp(focus.x, -_pitch.HalfLength + 4f, _pitch.HalfLength - 4f);

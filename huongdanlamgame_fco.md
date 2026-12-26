@@ -9,8 +9,8 @@
 - [x] **Giai đoạn 0** — Git repo, `.gitignore`/`.gitattributes` LFS, GitHub Actions CI/CD 2 tầng (`main`, commit `6b34e21`)
 - [x] **Giai đoạn 1** — Project Unity `6000.1.8f1` URP 17, Cinemachine `3.1.8`, Config SOs, sân `48×30`, Broadcast Camera CM3, 6/6 EditMode tests (`feat/phase-1-pitch`, commit `b67b1d4`)
 - [x] **Giai đoạn 2** — `Contracts`, `BallPhysics` (Magnus), `PlayerMotor`, `BallActions`, `PlayerAgent`, sửa warning `.physicsMaterial` → `.asset`, 10/10 EditMode tests (`feat/phase-2-physics`, commit `99abfe4`)
-- [x] **Giai đoạn 3** — `PlayerInputBrain`, `TeamManager` anti-clumping, `OutfieldAIBrain`, `GoalkeeperAI`, 14/14 EditMode tests (`feat/phase-3-ai`)
-- [ ] **Giai đoạn 4** — `GoalTrigger`, `ProceduralSfxFactory`, `MatchManager`, `MatchHUD`, `StrikeElevenSceneBuilder` full 5v5 (`feat/phase-4-match-loop`)
+- [x] **Giai đoạn 3** — `PlayerInputBrain`, `TeamManager` anti-clumping, `OutfieldAIBrain`, `GoalkeeperAI`, 14/14 EditMode tests (`feat/phase-3-ai`, commit `cbb46f7`)
+- [x] **Giai đoạn 4** — `GoalTrigger`, `ProceduralSfxFactory`, `MatchManager`, `MatchHUD`, `StrikeElevenSceneBuilder` full 5v5 + TMP Essentials (`feat/phase-4-match-loop`)
 - [ ] **Giai đoạn 5** — PlayMode tests, Windows x64 Build Proof, CI Guard (`feat/phase-5-tests-build`)
 - [ ] **Giai đoạn 6 (Post-MVP)** — Model 3D Blender/CC0, Animation Mixamo, Online Multiplayer & UGS
 
@@ -2908,7 +2908,7 @@ namespace StrikeEleven.AI
 ```
 
 ---
-### Giai đoạn 4 — Match Loop, Broadcast Camera Proxy, HUD & One-Click Scene Builder
+### [x] Giai đoạn 4 — Match Loop, Broadcast Camera Proxy, HUD & One-Click Scene Builder
 
 #### Bước 4.1 — `Assets/_Project/Scripts/Core/GoalTrigger.cs`
 > Trigger lùi sâu sau vạch vôi (`|X| = 24 + ballRadius + 0.9`). Chỉ chấp nhận Layer `Ball` và chuyển quyền quyết định sang `MatchManager` (để chặn hoàn toàn lỗi cộng 2–3 bàn khi bóng nảy trong lưới).
@@ -4164,7 +4164,7 @@ namespace StrikeEleven.Editor
 6. **Chơi thử:** Nhấn **Play**, chờ đếm ngược `3..2..1`, dùng `Arrow Keys` dẫn bóng, `E/Shift` tăng tốc, `Q` đổi người / gọi đồng đội chạy chỗ, `S` chuyền, `W` chọc khe, `D` sút thường / xoạc đứng, `Z+D` cứa lòng góc xa!
 
 ---
-## Chương 6 — Nâng chất Game Feel, Hình ảnh & Âm thanh (Chuẩn `craft-game-floors`)
+## [x] Chương 6 — Nâng chất Game Feel, Hình ảnh & Âm thanh (Chuẩn `craft-game-floors`)
 
 ### 6.1. Art Bible 3 dòng của StrikeEleven Online
 1. **Style:** Stylized Broadcast 3D sạch sẽ, khối cầu thủ sắc nét có visor chỉ hướng mặt, dễ đọc ngay cả khi thu nhỏ trên góc máy truyền hình.
