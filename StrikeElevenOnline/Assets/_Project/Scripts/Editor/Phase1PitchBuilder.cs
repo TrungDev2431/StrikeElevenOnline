@@ -51,9 +51,9 @@ namespace StrikeEleven.Editor
             var matNet = CreateOrLoadUrpTransparentMat("Mat_GoalNet", Palette.GoalNet);
             var matMarker = CreateOrLoadUrpMat("Mat_KickoffMarker", Palette.AccentGold, 0.25f, emission: true);
 
-            CreateOrLoadPhysicsMat("BallPhysics", 0.25f, 0.20f, 0.62f, PhysicsMaterialCombine.Maximum);
-            var pmPitch = CreateOrLoadPhysicsMat("PitchPhysics", 0.45f, 0.40f, 0.15f, PhysicsMaterialCombine.Average);
-            var pmNet = CreateOrLoadPhysicsMat("NetPhysics", 0.60f, 0.60f, 0.12f, PhysicsMaterialCombine.Minimum);
+            CreateOrLoadPhysicsMat("BallPhysicsMat", 0.25f, 0.20f, 0.62f, PhysicsMaterialCombine.Maximum);
+            var pmPitch = CreateOrLoadPhysicsMat("PitchPhysicsMat", 0.45f, 0.40f, 0.15f, PhysicsMaterialCombine.Average);
+            var pmNet = CreateOrLoadPhysicsMat("NetPhysicsMat", 0.60f, 0.60f, 0.12f, PhysicsMaterialCombine.Minimum);
 
             VolumeProfile postProfile = CreateOrLoadPostProfile(RootPath + "/Materials/MatchPostProfile.asset");
 
@@ -212,7 +212,7 @@ namespace StrikeEleven.Editor
             float bounciness,
             PhysicsMaterialCombine bounceCombine)
         {
-            string path = $"{RootPath}/Materials/{name}.physicsMaterial";
+            string path = $"{RootPath}/Materials/{name}.asset";
             var pm = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
             if (pm == null)
             {

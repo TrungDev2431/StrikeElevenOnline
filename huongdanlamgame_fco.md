@@ -4,6 +4,16 @@
 > **Môi trường đích đã kiểm chứng:** Unity `6000.1.8f1` (URP 17) · Cinemachine `3.x` (`Unity.Cinemachine`) · New Input System (`com.unity.inputsystem`) · uGUI + TextMeshPro (`com.unity.ugui`) · Git.  
 > **Workspace:** `d:\game\antiCodeGame`
 
+## Bảng Tiến Độ Triển Khai
+
+- [x] **Giai đoạn 0** — Git repo, `.gitignore`/`.gitattributes` LFS, GitHub Actions CI/CD 2 tầng (`main`, commit `6b34e21`)
+- [x] **Giai đoạn 1** — Project Unity `6000.1.8f1` URP 17, Cinemachine `3.1.8`, Config SOs, sân `48×30`, Broadcast Camera CM3, 6/6 EditMode tests (`feat/phase-1-pitch`, commit `b67b1d4`)
+- [x] **Giai đoạn 2** — `Contracts`, `BallPhysics` (Magnus), `PlayerMotor`, `BallActions`, `PlayerAgent`, sửa warning `.physicsMaterial` → `.asset`, 10/10 EditMode tests (`feat/phase-2-physics`)
+- [ ] **Giai đoạn 3** — `PlayerInputBrain`, `TeamManager` anti-clumping, `OutfieldAIBrain`, `GoalkeeperAI`, EditMode tests AI (`feat/phase-3-ai`)
+- [ ] **Giai đoạn 4** — `GoalTrigger`, `ProceduralSfxFactory`, `MatchManager`, `MatchHUD`, `StrikeElevenSceneBuilder` full 5v5 (`feat/phase-4-match-loop`)
+- [ ] **Giai đoạn 5** — PlayMode tests, Windows x64 Build Proof, CI Guard (`feat/phase-5-tests-build`)
+- [ ] **Giai đoạn 6 (Post-MVP)** — Model 3D Blender/CC0, Animation Mixamo, Online Multiplayer & UGS
+
 ---
 
 ## Mục Lục
@@ -380,7 +390,7 @@ Assets/_Project/
 
 ---
 
-### Giai đoạn 0 — Chuẩn bị Môi trường, Git & Khởi tạo Project URP 3D
+### [x] Giai đoạn 0 — Chuẩn bị Môi trường, Git & Khởi tạo Project URP 3D
 
 #### Bước 0.1 — Tùy chọn cài `unity` CLI (nếu muốn Agent điều khiển Editor live)
 ```powershell
@@ -431,7 +441,7 @@ git commit -m "chore: initial Unity 6 URP project with packages"
 
 ---
 
-### Giai đoạn 1 — Thiết lập Sân cỏ 3D, Art Bible, Broadcast Camera & Data Configs
+### [x] Giai đoạn 1 — Thiết lập Sân cỏ 3D, Art Bible, Broadcast Camera & Data Configs
 
 #### Bước 1.1 — Hướng dẫn dựng Scene thủ công (nếu không dùng Scene Builder)
 1. **Layers (`Edit → Project Settings → Tags and Layers`):** Tạo các Layer `6: Pitch`, `7: Ball`, `8: Player`, `9: GoalNet`, `10: GoalTrigger`, `11: Boundary`.
@@ -796,7 +806,7 @@ namespace StrikeEleven.Config
 
 ---
 
-### Giai đoạn 2 — Core Physics, Di chuyển & Bộ chiêu thức FC Online
+### [x] Giai đoạn 2 — Core Physics, Di chuyển & Bộ chiêu thức FC Online
 
 #### Bước 2.1 — `Assets/_Project/Scripts/Ball/BallPhysics.cs`
 > Chú ý: **Không** bao giờ gọi `transform.SetParent` bóng vào cầu thủ. Bóng luôn là `Rigidbody` Dynamic, `ContinuousDynamic`, kéo theo chân bằng **Soft-Spring Dribble Anchor** và áp lực xoáy Magnus $\vec{F} = k \cdot (\vec{\omega} \times \vec{v})$ trong `FixedUpdate`.
