@@ -1,0 +1,147 @@
+using System.Collections;
+using NUnit.Framework;
+using StrikeEleven.Core;
+using StrikeEleven.Networking;
+using StrikeEleven.Player;
+using StrikeEleven.UI;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace StrikeEleven.Tests.PlayMode
+{
+    public class Phase6PlayModeTests
+    {
+        private const string SceneName = "Match5v5";
+
+        private static IEnumerator LoadMatchScene()
+        {
+            SceneManager.LoadScene(SceneName, LoadSceneMode.Single);
+            yield return null;
+            yield return null;
+            Time.timeScale = 1f;
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            Time.timeScale = 1f;
+            NetworkManager[] managers = Object.FindObjectsByType<NetworkManager>(FindObjectsSortMode.None);
+            foreach (NetworkManager nm in managers)
+            {
+                if (nm != null && nm.IsListening) nm.Shutdown();
+            }
+            yield return null;
+            managers = Object.FindObjectsByType<NetworkManager>(FindObjectsSortMode.None);
+            foreach (NetworkManager nm in managers)
+            {
+                if (nm != null) Object.Destroy(nm.gameObject);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator StadiumAndArticulatedPlayers_All10HaveLimbsAndZeroDefaultMaterials()
+        {
+            yield return LoadMatchScene();
+
+            Assert.IsNotNull(Object.FindFirstObjectByType<CrowdCelebrator>(), "Missing CrowdCelebrator.");
+            Assert.IsNotNull(Object.FindFirstObjectByType<GoalReplayRecorder>(), "Missing GoalReplayRecorder.");
+            Assert.IsNotNull(Object.FindFirstObjectByType<MatchRadarHUD>(), "Missing MatchRadarHUD.");
+
+            ArticulatedPlayerAnimator[] animators = Object.FindObjectsByType<ArticulatedPlayerAnimator>(FindObjectsSortMode.None);
+            Assert.AreEqual(10, animators.Length, "Expected 10 articulated players.");
+            foreach (ArticulatedPlayerAnimator anim in animators)
+            {
+                Assert.IsNotNull(anim.transform.Find("VisualRoot/TorsoPivot"), $"Missing TorsoPivot on {anim.name}");
+                Assert.IsNotNull(anim.transform.Find("VisualRoot/TorsoPivot/HeadPivot"), $"Missing HeadPivot on {anim.name}");
+                Assert.IsNotNull(anim.transform.Find("VisualRoot/TorsoPivot/LeftArmPivot"), $"Missing LeftArmPivot on {anim.name}");
+                Assert.IsNotNull(anim.transform.Find("VisualRoot/TorsoPivot/RightArmPivot"), $"Missing RightArmPivot on {anim.name}");
+                Assert.IsNotNull(anim.transform.Find("VisualRoot/LeftLegPivot"), $"Missing LeftLegPivot on {anim.name}");
+                Assert.IsNotNull(anim.transform.Find("VisualRoot/RightLegPivot"), $"Missing RightLegPivot on {anim.name}");
+            }
+
+            Renderer[] renderers = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+            Assert.Greater(renderers.Length, 100, "Expected stadium + articulated player renderers.");
+            foreach (Renderer r in renderers)
+            {
+                if (r.sharedMaterial != null)
+                {
+                    Assert.AreNotEqual("Default-Material", r.sharedMaterial.name,
+                        $"Renderer '{r.gameObject.name}' uses Default-Material.");
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RadarAndTitleShell_AreWiredAndRespondToPauseResume()
+        {
+            yield return LoadMatchScene();
+
+            MatchManager mm = Object.FindFirstObjectByType<MatchManager>();
+            MatchHUD hud = Object.FindFirstObjectByType<MatchHUD>();
+            Assert.IsNotNull(mm);
+            Assert.IsNotNull(hud);
+
+            Assert.IsTrue(mm.IsAtTitleMenu, "Expected Match5v5 to open at Title Menu.");
+            Assert.IsTrue(hud.TitlePanel != null && hud.TitlePanel.activeSelf, "Expected TitlePanel active on load.");
+            Assert.IsNotNull(hud.HostButton, "Missing HostButton.");
+            Assert.IsNotNull(hud.JoinButton, "Missing JoinButton.");
+            Assert.IsNotNull(hud.JoinAddressInput, "Missing JoinAddressInput.");
+
+            mm.StartNewMatch();
+            yield return null;
+            Assert.IsFalse(mm.IsAtTitleMenu);
+            Assert.IsFalse(hud.TitlePanel.activeSelf);
+
+            mm.SetPaused(true);
+            Assert.IsTrue(mm.IsPaused);
+            Assert.AreEqual(0f, Time.timeScale, 0.001f);
+            Assert.IsTrue(hud.PausePanel.activeSelf);
+
+            mm.SetPaused(false);
+            Assert.IsFalse(mm.IsPaused);
+            Assert.AreEqual(1f, Time.timeScale, 0.001f);
+            Assert.IsFalse(hud.PausePanel.activeSelf);
+        }
+
+        [UnityTest]
+        public IEnumerator NgoHostMode_SpawnsBridgeAndReplicatesGoalScore()
+        {
+            yield return LoadMatchScene();
+
+            NetworkManager nm = Object.FindFirstObjectByType<NetworkManager>();
+            NetworkMatchBridge bridge = Object.FindFirstObjectByType<NetworkMatchBridge>();
+            MatchManager mm = Object.FindFirstObjectByType<MatchManager>();
+            Assert.IsNotNull(nm, "Missing NetworkManager in Match5v5 scene.");
+            Assert.IsNotNull(bridge, "Missing NetworkMatchBridge in Match5v5 scene.");
+            Assert.IsNotNull(mm, "Missing MatchManager in Match5v5 scene.");
+
+            bool started = nm.StartHost();
+            Assert.IsTrue(started, "NetworkManager.StartHost() failed.");
+
+            float elapsed = 0f;
+            while (!bridge.IsSpawned && elapsed < 2.0f)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Assert.IsTrue(bridge.IsSpawned, "NetworkMatchBridge failed to spawn in Host mode.");
+
+            mm.ForcePlayingForImmediatePlay();
+            yield return null;
+
+            mm.ReportGoalScored(TeamSide.Home);
+            yield return null;
+            yield return null;
+
+            Assert.AreEqual(1, bridge.HomeScore.Value, "Goal score did not replicate into NetworkVariable HomeScore.");
+            Assert.AreEqual(0, bridge.AwayScore.Value);
+
+            nm.Shutdown();
+            yield return null;
+            yield return null;
+        }
+    }
+}

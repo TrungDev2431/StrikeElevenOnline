@@ -54,6 +54,7 @@ namespace StrikeEleven.Core
 
         public event Action<MatchState> OnStateChanged;
         public event Action<TeamSide> OnGoalScoredEvent;
+        public event Action OnReturnedToMainMenu;
 
         private void Awake()
         {
@@ -155,6 +156,7 @@ namespace StrikeEleven.Core
             _hud?.HidePauseMenu();
             _hud?.HideReplayBadge();
             _hud?.ShowTitleMenu(CareerProfile);
+            OnReturnedToMainMenu?.Invoke();
         }
 
         public void StartNewMatch()

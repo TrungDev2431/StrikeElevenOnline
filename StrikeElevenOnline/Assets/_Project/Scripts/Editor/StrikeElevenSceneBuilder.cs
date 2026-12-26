@@ -4,11 +4,14 @@ using StrikeEleven.AI;
 using StrikeEleven.Ball;
 using StrikeEleven.Config;
 using StrikeEleven.Core;
+using StrikeEleven.Networking;
 using StrikeEleven.Player;
 using StrikeEleven.UI;
 using TMPro;
 using Unity.Cinemachine;
 using Unity.Cinemachine.TargetTracking;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -205,15 +208,52 @@ namespace StrikeEleven.Editor
                 pitch, rules, ball, homeTeam, awayTeam, hud,
                 impulseSource, confetti, audioSource, crowd, replayRecorder, startAtTitleMenu: true);
 
+            var netSessionGo = new GameObject("NetworkSession");
+            var utp = netSessionGo.AddComponent<UnityTransport>();
+            utp.SetConnectionData("127.0.0.1", OnlineSessionController.DefaultPort, "0.0.0.0");
+            var netMgr = netSessionGo.AddComponent<NetworkManager>();
+            netMgr.NetworkConfig = new NetworkConfig
+            {
+                NetworkTransport = utp,
+                EnableSceneManagement = true
+            };
+            var remoteAwayBrain = netSessionGo.AddComponent<NetworkInputBrain>();
+            var sessionController = netSessionGo.AddComponent<OnlineSessionController>();
+            sessionController.Configure(netMgr, utp, matchManager, hud);
+
+            var bridgeGo = new GameObject("NetworkMatchBridge");
+            var netObj = bridgeGo.AddComponent<NetworkObject>();
+            var bridge = bridgeGo.AddComponent<NetworkMatchBridge>();
+            bridge.Configure(matchManager, homeTeam, awayTeam, ball, inputBrain, remoteAwayBrain, hud);
+
             MarkDirtyRecursive(matchManager, homeTeam, awayTeam, ball, hud, replayRecorder, crowd);
+            EditorUtility.SetDirty(utp);
+            EditorUtility.SetDirty(netMgr);
+            EditorUtility.SetDirty(remoteAwayBrain);
+            EditorUtility.SetDirty(sessionController);
+            EditorUtility.SetDirty(netObj);
+            EditorUtility.SetDirty(bridge);
+            EditorSceneManager.MarkSceneDirty(scene);
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(scene, ScenePath);
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+
+            // Re-open saved scene so NetworkObject.OnValidate() computes a non-zero GlobalObjectIdHash
+            Scene savedScene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            NetworkObject reloadedNetObj = Object.FindFirstObjectByType<NetworkObject>();
+            if (reloadedNetObj != null)
+            {
+                reloadedNetObj.SendMessage("OnValidate", SendMessageOptions.DontRequireReceiver);
+                EditorUtility.SetDirty(reloadedNetObj);
+                EditorSceneManager.MarkSceneDirty(savedScene);
+                EditorSceneManager.SaveScene(savedScene, ScenePath);
+            }
             RegisterSceneInBuildSettings(ScenePath);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
 
-            Debug.Log($"[StrikeEleven][Phase6A] Built full stadium 5v5 scene at {ScenePath} successfully.");
+            Debug.Log($"[StrikeEleven][Phase6B] Built full stadium 5v5 + NGO 2.14.0 scene at {ScenePath} successfully.");
         }
 
         private static void MarkDirtyRecursive(

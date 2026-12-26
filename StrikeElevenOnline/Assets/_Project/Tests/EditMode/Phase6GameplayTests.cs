@@ -3,7 +3,10 @@ using NUnit.Framework;
 using StrikeEleven.Ball;
 using StrikeEleven.Config;
 using StrikeEleven.Core;
+using StrikeEleven.Networking;
 using StrikeEleven.Player;
+using Unity.Collections;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace StrikeEleven.Tests.EditMode
@@ -135,6 +138,64 @@ namespace StrikeEleven.Tests.EditMode
             Assert.AreEqual(5, copy.GoalsFor);
             Assert.AreEqual(4, copy.GoalsAgainst);
             Assert.IsTrue(copy.AudioMuted);
+        }
+
+        [Test]
+        public void NetworkPlayerInput_SerializesAndDeserializesCleanly()
+        {
+            var src = new NetworkPlayerInput
+            {
+                Move = new Vector2(-0.75f, 0.5f),
+                ReleasedAction = (byte)PlayerInputBrain.ChargeAction.FinesseShot,
+                ReleasedPower01 = 0.82f,
+                ChargeNormalized = 0.64f
+            };
+            src.SetFlag(NetworkPlayerInput.FlagSprint, true);
+            src.SetFlag(NetworkPlayerInput.FlagJockey, true);
+            src.SetFlag(NetworkPlayerInput.FlagFinesseHeld, true);
+            src.SetFlag(NetworkPlayerInput.FlagSwitchOrRunPressed, true);
+
+            using var writer = new FastBufferWriter(256, Allocator.Temp);
+            writer.WriteValueSafe(src);
+
+            using var reader = new FastBufferReader(writer, Allocator.Temp);
+            reader.ReadValueSafe(out NetworkPlayerInput dst);
+
+            Assert.AreEqual(src.Move.x, dst.Move.x, 0.0001f);
+            Assert.AreEqual(src.Move.y, dst.Move.y, 0.0001f);
+            Assert.AreEqual(src.Flags, dst.Flags);
+            Assert.IsTrue(dst.Sprint);
+            Assert.IsTrue(dst.Jockey);
+            Assert.IsFalse(dst.Contain);
+            Assert.IsTrue(dst.FinesseHeld);
+            Assert.IsTrue(dst.SwitchOrRunPressed);
+            Assert.AreEqual(src.ReleasedAction, dst.ReleasedAction);
+            Assert.AreEqual(src.ReleasedPower01, dst.ReleasedPower01, 0.0001f);
+            Assert.AreEqual(src.ChargeNormalized, dst.ChargeNormalized, 0.0001f);
+        }
+
+        [Test]
+        public void NetworkInputBrain_DispatchesPassFromSubmittedPacket()
+        {
+            var (kicker, target, ball) = CreatePair();
+            var brainGo = new GameObject("NetBrain");
+            var brain = brainGo.AddComponent<NetworkInputBrain>();
+            _created.Add(brainGo);
+
+            kicker.SetBrain(brain);
+            var pkt = new NetworkPlayerInput
+            {
+                Move = Vector2.right,
+                ReleasedAction = (byte)PlayerInputBrain.ChargeAction.GroundPass,
+                ReleasedPower01 = 0.65f
+            };
+            brain.SubmitInput(pkt);
+            brain.Tick(0.25f); // Clear post-switch grace
+            brain.Tick(0.02f); // Execute latched pass
+
+            Assert.IsNull(ball.CurrentOwner, "Ball should be released after NetworkInputBrain pass.");
+            Assert.AreEqual(target, ball.IntendedReceiver);
+            Assert.Greater(ball.Velocity.x, 8.0f);
         }
     }
 }
