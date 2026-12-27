@@ -21,7 +21,7 @@ MonoBehaviour:
   HitStopSeconds: 0.045
   HitStopTimeScale: 0.12
   HeavyShotImpulse: 0.35
-  PowerDriveImpulse: 0.62
-  PowerDriveHitStopSeconds: 0.065
+  PowerDriveImpulse: 0.78
+  PowerDriveHitStopSeconds: 0.075
   GoalImpulse: 0.85
   PostHitImpulse: 0.45

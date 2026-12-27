@@ -65,6 +65,12 @@ namespace StrikeEleven.UI
         public const string SkillLowDriven = "SÚT SỆT [DD]";
         public const string SkillLoftThrough = "CHỌC KHE BỔNG";
 
+        public const string CalloutPowerDrive = "ĐẠI BÁC FD!";
+        public const string CalloutFinesse = "CỨA LÒNG ZD!";
+        public const string CalloutLowDriven = "SÚT SỆT DD!";
+        public const string CalloutLoftThrough = "CHỌC KHE BỔNG!";
+        public const string CalloutKnockOn = "BỨT TỐC KNOCK-ON!";
+
         public static string FormatCareer(LocalCareerProfileData p)
         {
             if (p == null) return "Thành tích: 0T - 0H - 0B  |  Cúp: 0  |  Bàn: 0:0";

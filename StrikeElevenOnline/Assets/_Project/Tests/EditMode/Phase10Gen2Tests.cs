@@ -227,5 +227,43 @@ namespace StrikeEleven.Tests.EditMode
                 }
             }
         }
+
+        [Test]
+        public void NeutralKickoffPass_FindsTeammateBehindForward_AndLaunchesBallFreely()
+        {
+            var ballGo = new GameObject("Ball_KickoffPass");
+            ballGo.transform.position = new Vector3(-0.9f, 0.24f, 0f);
+            var ball = ballGo.AddComponent<BallPhysics>();
+            ball.Configure(_ballCfg, _pitch, null, null);
+            _created.Add(ballGo);
+
+            var home = new StubTeam { Side = TeamSide.Home };
+            var away = new StubTeam { Side = TeamSide.Away };
+
+            var fwdGo = new GameObject("Home_Fwd");
+            fwdGo.transform.position = new Vector3(-1.6f, 0f, 0f);
+            fwdGo.transform.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
+            var fwd = fwdGo.AddComponent<PlayerAgent>();
+            fwd.Initialize(TeamSide.Home, PlayerRole.Forward, home, away, ball, _pitch, _ballCfg, _stats, null, null, null, null);
+            _created.Add(fwdGo);
+
+            var midGo = new GameObject("Home_MidL");
+            midGo.transform.position = new Vector3(-6.5f, 0f, 7.2f);
+            var mid = midGo.AddComponent<PlayerAgent>();
+            mid.Initialize(TeamSide.Home, PlayerRole.MidfielderLeft, home, away, ball, _pitch, _ballCfg, _stats, null, null, null, null);
+            _created.Add(midGo);
+
+            home.List.Add(fwd);
+            home.List.Add(mid);
+            ball.SetOwner(fwd, 0f);
+
+            bool passed = fwd.Actions.ExecuteGroundPass(Vector3.right, 0.5f, hasExplicitAim: false);
+            Assert.IsTrue(passed, "Kickoff neutral pass must find teammate behind forward.");
+            Assert.IsNull(ball.CurrentOwner, "Ball must immediately detach on pass.");
+            Assert.AreEqual(BallControlMode.FreeBall, ball.ControlMode);
+            Assert.AreEqual(mid, ball.IntendedReceiver);
+            Assert.GreaterOrEqual(ball.Velocity.magnitude, 12f);
+            Assert.Less(ball.Velocity.x, 0f, "Ball must launch backward toward Home_MidL.");
+        }
     }
 }

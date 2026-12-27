@@ -37,6 +37,8 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   - {fileID: 11400000, guid: 37cd01f4f5eae274891e531717f5c9d5, type: 2}
   m_matchMaterialPreset: 1
   m_HideSubTextObjects: 0

@@ -222,15 +222,22 @@ namespace StrikeEleven.Player
             if (!_ball.CanBeClaimedBy(this)) return;
 
             Vector3 diff = _ball.Position - transform.position;
-            float horizDist = new Vector2(diff.x, diff.z).magnitude;
-            float pickupRadius = _role == PlayerRole.Goalkeeper ? _stats.GkCatchRadius : _stats.DribblePickupRadius;
+            Vector3 flatDiff = new Vector3(diff.x, 0f, diff.z);
+            float horizDist = flatDiff.magnitude;
+            float pickupRadius = _role == PlayerRole.Goalkeeper ? _stats.GkCatchRadius : 0.95f;
 
             if (horizDist > pickupRadius) return;
             if (_ball.Position.y > _stats.ControlMaxBallHeight && _role != PlayerRole.Goalkeeper) return;
 
             if (_ball.CurrentOwner == null)
             {
-                _ball.SetOwner(this, 0.08f);
+                // Avoid vacuuming a free ball back onto feet when running directly away from it
+                if (_role != PlayerRole.Goalkeeper && horizDist >= 0.55f && Motor != null && Motor.HorizontalVelocity.sqrMagnitude > 0.2f)
+                {
+                    float dot = Vector3.Dot(Motor.HorizontalVelocity.normalized, flatDiff / horizDist);
+                    if (dot <= -0.35f) return;
+                }
+                _ball.SetOwner(this, 0.06f);
                 Team.NotifyPossessionGained(this);
             }
             else if (_ball.CurrentOwner.TeamSide != _teamSide && Motor.IsTackling)

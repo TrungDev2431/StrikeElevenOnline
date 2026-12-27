@@ -4617,4 +4617,27 @@ Sau khi chơi thử bản Phase 10 (`StrikeElevenOnline.exe`), ảnh chụp th�
 
 ---
 
+## Chương 12 — Bóng Tự Do Thuần Vật Lý, Chuyền 360° Không Dính Chân & Hiệu Ứng Sút FC Online
+
+Phản hồi sau khi chơi thử Phase 11: *"tôi vẫn ko chuyển được bóng vẫn dính vào người hãy tách biệt quả bóng là 1 thực thể chuyển động tự do theo tác động của người chơi, các hiệu ứng sút"*. Nhánh `feat/phase-12-free-ball-and-shot-fx` xử lý dứt điểm 4 nguyên nhân gốc:
+
+| # | Nguyên nhân gốc | Bản vá Phase 12 |
+|---:|---|---|
+| 1 | **Bóng sút/chuyền tự va vào capsule chính người đá** (`Kick` thiếu `Physics.IgnoreCollision`, khoảng đẩy `0.62m < 0.22m + 0.42m`) | Bật `Physics.IgnoreCollision` giữa bóng và capsule người sút/chuyền trong `0.32s` (`0.22s` với `Knock-On`), giảm `BallPhysicsMat` `bounceCombine` sang `Average`, thêm `PlayerPhysicsMat` (`bounciness = 0.05f`, `Minimum`) |
+| 2 | **Lực hút servo giữ bóng ở chân & ma sát quá nặng** (`desiredBallPos` kéo bóng trong `2.15m`, dừng chân ép tốc độ về `0`, `GroundDamping = 1.35f`) | Viết lại `ApplyTouchBasedDribble()` thuần xung đẩy chân về phía trước (bỏ hoàn toàn position servo), đi lùi ngược hướng bóng tự tách khỏi bóng (`FreeBall`), đứng yên bóng lăn tự nhiên theo ma sát cỏ `GroundDamping = 0.72f`, siết bán kính nhặt bóng chân xuống `0.95m` kèm chặn hút khi chạy rời bóng |
+| 3 | **Mất nút chuyền khi đổi người & kẹt giao bóng** (`_switchGraceTimer` chặn cả nút tấn công, `FindBestPassTarget` từ chối đồng đội phía sau khi không giữ phím hướng) | Gỡ khóa `_switchGraceTimer` khỏi `HandleOffenseInputs` (chỉ giữ trên xoạc bóng phòng ngự), mở tầm `CanStrikeBall = 1.85m`, buffer `0.55s` kèm tự bước vào đón bóng khi thả phím hướng, thêm `allowAnyDirectionFallback` cho cú bấm `S`/`W`/`A` lúc giao bóng |
+| 4 | **Hiệu ứng sút nghèo nàn** (chỉ có dải trail mảnh) | Thêm `KickImpactBurst` (`KickSpark_Soft.png` tia sáng tròn mềm + co kích thước), `KickShockwaveRing` (`Ring_WhiteMask.png` trắng tinh khiết nhân màu cam lửa `FD` / cyan `ZD` / vàng `DD`), `PassTargetRing` vàng gold dưới chân đồng đội nhận bóng, giật `FOV -5.5°` / `HitStop 0.075s` / `Impulse 0.78f` cho `FD`, `FOV -2.2°` cho `ZD`, xoáy `MagnusCoefficient = 0.155f`, và dòng thông báo tiếng Việt (`ĐẠI BÁC FD!`, `CỨA LÒNG ZD!`, `SÚT SỆT DD!`, `CHỌC KHE BỔNG!`, `BỨT TỐC KNOCK-ON!`) |
+
+### 12.1. Kết quả Kiểm chứng Tự động & Build Win64 (Phase 12)
+
+| Hạng mục | Kết quả | Chi tiết |
+|---|---|---|
+| Rebuild Scene (`Logs/phase12_scene2.log`) | **PASS (`EXIT_CODE=0`)** | Đồng bộ `BallPhysicsConfig.asset`, `Ring_WhiteMask.png`, `KickSpark_Soft.png`, `PlayerPhysicsMat`, `ShotCalloutText` |
+| Chụp ảnh VFX (`Logs/phase12_capture2.log`) | **PASS (`EXIT_CODE=0`)** | `unity_verify_shot_fx_fd.png`: vòng xung kích cam lửa, tia lửa tròn mềm, vòng `ActiveRing` cyan & `PassTargetRing` vàng |
+| EditMode Tests (`Logs/phase12_editmode.xml`) | **`32/32` passed (`0` failed)** | `0.16s` — thêm `NeutralKickoffPass_FindsTeammateBehindForward_AndLaunchesBallFreely` |
+| PlayMode Tests (`Logs/phase12_playmode.xml`) | **`20/20` passed (`0` failed)** | `8.49s` — thêm test PhysX thật `FreeBall_SeparatesFromPlayer_WhenRunningAway_AndNeverSticks`, `BackwardPass_ClearsKickerOwnCapsule_AndTravelsCleanly`, và `ShotVfx_BurstShockwavePassRingAndCallout_AreWiredAndTriggerOnFD` |
+| Windows x64 Build (`Logs/phase12_build.log`) | **`Result=Succeeded`** | `Errors=0`, `Warnings=0`, `SizeBytes=107140686` (tổng thư mục `Builds/` `107,661,326` bytes) |
+
+---
+
 *Tài liệu được thiết kế & kiểm chứng tương thích với **Unity `6000.1.8f1` (URP 17)**, **Cinemachine `3.x`**, **New Input System** và **uGUI + TextMeshPro** tại `d:\game\antiCodeGame`.*

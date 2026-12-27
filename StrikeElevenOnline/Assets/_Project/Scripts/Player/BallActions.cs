@@ -49,7 +49,7 @@ namespace StrikeEleven.Player
 
                 Vector3 diff = _ball.Position - transform.position;
                 float horizDist = new Vector2(diff.x, diff.z).magnitude;
-                return horizDist <= 1.45f && _ball.Position.y <= 1.35f;
+                return horizDist <= 1.85f && _ball.Position.y <= 1.50f;
             }
         }
 
@@ -62,12 +62,12 @@ namespace StrikeEleven.Player
             return (Mathf.Sign(trialForce.z) == -outSignZ) ? 1f : -1f;
         }
 
-        public bool ExecuteGroundPass(Vector3 aimDirection, float power01)
+        public bool ExecuteGroundPass(Vector3 aimDirection, float power01, bool hasExplicitAim = true)
         {
             if (!CanStrikeBall) return false;
 
             aimDirection = SanitizeAimDirection(aimDirection);
-            PlayerAgent target = FindBestPassTarget(aimDirection, isThroughBall: false);
+            PlayerAgent target = FindBestPassTarget(aimDirection, isThroughBall: false, allowAnyDirectionFallback: !hasExplicitAim);
 
             Vector3 dir;
             float dist = 12f;
@@ -76,19 +76,20 @@ namespace StrikeEleven.Player
                 Vector3 toTarget = target.transform.position - transform.position;
                 toTarget.y = 0f;
                 dist = toTarget.magnitude;
-                dir = toTarget.normalized;
+                dir = toTarget.sqrMagnitude > 0.001f ? toTarget.normalized : aimDirection;
             }
             else
             {
                 dir = aimDirection;
             }
 
+            float p = Mathf.Clamp(power01, 0.28f, 1f);
             float minSpd = _ballConfig.MinPassSpeed;
             float maxSpd = _ballConfig.MaxPassSpeed;
-            float speed = Mathf.Lerp(minSpd, maxSpd, Mathf.Clamp01(power01 * 0.7f + Mathf.InverseLerp(4f, 24f, dist) * 0.3f));
+            float speed = Mathf.Lerp(minSpd, maxSpd, Mathf.Clamp01(p * 0.7f + Mathf.InverseLerp(4f, 24f, dist) * 0.3f));
 
-            Vector3 vel = dir * speed + Vector3.up * 0.45f;
-            _ball.Kick(_agent, vel, Vector3.zero, KickType.GroundPass, power01, target);
+            Vector3 vel = dir * speed + Vector3.up * 0.35f;
+            _ball.Kick(_agent, vel, Vector3.zero, KickType.GroundPass, p, target);
             _agent.TriggerKickAnim(KickType.GroundPass);
 
             if (target != null && _agent.Team != null)
@@ -98,12 +99,12 @@ namespace StrikeEleven.Player
             return true;
         }
 
-        public bool ExecuteThroughBall(Vector3 aimDirection, float power01)
+        public bool ExecuteThroughBall(Vector3 aimDirection, float power01, bool hasExplicitAim = true)
         {
             if (!CanStrikeBall) return false;
 
             aimDirection = SanitizeAimDirection(aimDirection);
-            PlayerAgent target = FindBestPassTarget(aimDirection, isThroughBall: true);
+            PlayerAgent target = FindBestPassTarget(aimDirection, isThroughBall: true, allowAnyDirectionFallback: !hasExplicitAim);
 
             Vector3 attackDir = new Vector3(_pitch.GetAttackDirectionX(_agent.TeamSide), 0f, 0f);
             Vector3 targetPoint;
@@ -122,9 +123,10 @@ namespace StrikeEleven.Player
             toPoint.y = 0f;
             Vector3 dir = toPoint.sqrMagnitude > 0.01f ? toPoint.normalized : aimDirection;
 
-            float speed = Mathf.Lerp(_ballConfig.MinThroughSpeed, _ballConfig.MaxThroughSpeed, Mathf.Clamp01(power01));
-            Vector3 vel = dir * speed + Vector3.up * Mathf.Lerp(0.9f, 2.1f, power01);
-            _ball.Kick(_agent, vel, Vector3.zero, KickType.ThroughBall, power01, target);
+            float p = Mathf.Clamp(power01, 0.28f, 1f);
+            float speed = Mathf.Lerp(_ballConfig.MinThroughSpeed, _ballConfig.MaxThroughSpeed, p);
+            Vector3 vel = dir * speed + Vector3.up * Mathf.Lerp(0.8f, 1.9f, p);
+            _ball.Kick(_agent, vel, Vector3.zero, KickType.ThroughBall, p, target);
             _agent.TriggerKickAnim(KickType.ThroughBall);
 
             if (target != null && _agent.Team != null)
@@ -134,12 +136,12 @@ namespace StrikeEleven.Player
             return true;
         }
 
-        public bool ExecuteLobPass(Vector3 aimDirection, float power01)
+        public bool ExecuteLobPass(Vector3 aimDirection, float power01, bool hasExplicitAim = true)
         {
             if (!CanStrikeBall) return false;
 
             aimDirection = SanitizeAimDirection(aimDirection);
-            PlayerAgent target = FindBestPassTarget(aimDirection, isThroughBall: false);
+            PlayerAgent target = FindBestPassTarget(aimDirection, isThroughBall: false, allowAnyDirectionFallback: !hasExplicitAim);
 
             Vector3 dir;
             if (target != null)
@@ -153,7 +155,7 @@ namespace StrikeEleven.Player
                 dir = aimDirection;
             }
 
-            float p = Mathf.Clamp01(power01);
+            float p = Mathf.Clamp(power01, 0.28f, 1f);
             float speed = Mathf.Lerp(_ballConfig.MinLobSpeed, _ballConfig.MaxLobSpeed, p);
             float upRatio = Mathf.Max(0.45f, _ballConfig.LobUpwardRatio);
             Vector3 vel = dir * speed + Vector3.up * (speed * upRatio);
@@ -167,12 +169,12 @@ namespace StrikeEleven.Player
             return true;
         }
 
-        public bool ExecuteLoftedThroughBall(Vector3 aimDirection, float power01)
+        public bool ExecuteLoftedThroughBall(Vector3 aimDirection, float power01, bool hasExplicitAim = true)
         {
             if (!CanStrikeBall) return false;
 
             aimDirection = SanitizeAimDirection(aimDirection);
-            PlayerAgent target = FindBestPassTarget(aimDirection, isThroughBall: true);
+            PlayerAgent target = FindBestPassTarget(aimDirection, isThroughBall: true, allowAnyDirectionFallback: !hasExplicitAim);
             Vector3 attackDir = new Vector3(_pitch.GetAttackDirectionX(_agent.TeamSide), 0f, 0f);
             float p = Mathf.Clamp01(power01);
 
@@ -373,7 +375,7 @@ namespace StrikeEleven.Player
             return _agent.Team.CommandTeammateForwardRun(_agent, SanitizeAimDirection(aimDirection));
         }
 
-        public PlayerAgent FindBestPassTarget(Vector3 aimDir, bool isThroughBall)
+        public PlayerAgent FindBestPassTarget(Vector3 aimDir, bool isThroughBall, bool allowAnyDirectionFallback = false)
         {
             if (_agent == null || _agent.Team == null) return null;
 
@@ -420,6 +422,40 @@ namespace StrikeEleven.Player
                 {
                     bestScore = score;
                     best = mate;
+                }
+            }
+
+            if (best == null && allowAnyDirectionFallback)
+            {
+                // Kickoff / neutral tap fallback: pick best open outfield teammate in any direction
+                float fallbackBest = float.MinValue;
+                for (int pass = 0; pass < 2 && best == null; pass++)
+                {
+                    bool allowGk = pass == 1;
+                    for (int i = 0; i < teammates.Count; i++)
+                    {
+                        PlayerAgent mate = teammates[i];
+                        if (mate == null || mate == _agent) continue;
+                        if (!allowGk && mate.Role == PlayerRole.Goalkeeper) continue;
+
+                        Vector3 toMate = mate.transform.position - transform.position;
+                        toMate.y = 0f;
+                        float dist = toMate.magnitude;
+                        if (dist < 1.8f || dist > 34f) continue;
+
+                        float score = -dist * 1.6f;
+                        if (opponents != null)
+                        {
+                            float minLaneDist = MinDistanceToSegment(transform.position, mate.transform.position, opponents);
+                            if (minLaneDist < 1.35f) score -= 24f;
+                            else if (minLaneDist < 2.3f) score -= 8f;
+                        }
+                        if (score > fallbackBest)
+                        {
+                            fallbackBest = score;
+                            best = mate;
+                        }
+                    }
                 }
             }
 

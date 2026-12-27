@@ -170,9 +170,71 @@ namespace StrikeEleven.Editor
                         Path.Combine(ArtifactDir, "unity_verify_trophy_ceremony.png"));
                 }
 
+                // Shot 4: Phase 12 FD Shot VFX, Shockwave Ring & Pass Target Ring preview
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                mainCam = Camera.main;
+                if (mainCam != null)
+                {
+                    var brain4 = mainCam.GetComponent("CinemachineBrain") as Behaviour;
+                    if (brain4 != null) brain4.enabled = false;
+                    var urp4 = mainCam.GetComponent<UniversalAdditionalCameraData>();
+                    if (urp4 != null) urp4.renderPostProcessing = true;
+
+                    GameObject fwd4 = GameObject.Find("Home_Forward");
+                    GameObject midL4 = GameObject.Find("Home_MidfielderLeft");
+                    GameObject ball4 = GameObject.Find("Ball");
+                    GameObject shockGo = GameObject.Find("KickShockwaveRing");
+                    GameObject passRingGo = GameObject.Find("PassTargetRing");
+                    GameObject burstGo = GameObject.Find("KickImpactBurst");
+
+                    if (fwd4 != null && ball4 != null)
+                    {
+                        Transform ring4 = fwd4.transform.Find("ActiveRing");
+                        if (ring4 != null) ring4.gameObject.SetActive(true);
+                        PoseKickFollowThrough(fwd4.transform);
+                        Vector3 impactPos = fwd4.transform.position + new Vector3(0.85f, 0.28f, 0f);
+                        ball4.transform.position = fwd4.transform.position + new Vector3(2.4f, 0.85f, 0.25f);
+
+                        // Search inactive children under --- SYSTEMS --- safely
+                        Transform systems = GameObject.Find("--- SYSTEMS ---")?.transform;
+                        if (shockGo == null && systems != null) shockGo = systems.Find("KickShockwaveRing")?.gameObject;
+                        if (passRingGo == null && systems != null) passRingGo = systems.Find("PassTargetRing")?.gameObject;
+                        if (burstGo == null && systems != null) burstGo = systems.Find("KickImpactBurst")?.gameObject;
+
+                        if (shockGo != null)
+                        {
+                            shockGo.SetActive(true);
+                            shockGo.transform.position = new Vector3(impactPos.x, 0.05f, impactPos.z);
+                            shockGo.transform.localScale = new Vector3(2.4f, 2.4f, 1f);
+                        }
+                        if (passRingGo != null && midL4 != null)
+                        {
+                            passRingGo.SetActive(true);
+                            passRingGo.transform.position = new Vector3(midL4.transform.position.x, 0.032f, midL4.transform.position.z);
+                        }
+                        if (burstGo != null)
+                        {
+                            var ps = burstGo.GetComponent<ParticleSystem>();
+                            if (ps != null)
+                            {
+                                burstGo.transform.SetPositionAndRotation(impactPos, Quaternion.LookRotation(Vector3.right, Vector3.up));
+                                ps.Emit(36);
+                                ps.Simulate(0.14f, withChildren: true, restart: false);
+                            }
+                        }
+
+                        RenderShot(
+                            mainCam,
+                            fwd4.transform.position + new Vector3(2.2f, 2.8f, -6.8f),
+                            fwd4.transform.position + new Vector3(0.8f, 0.85f, 0.2f),
+                            40f,
+                            Path.Combine(ArtifactDir, "unity_verify_shot_fx_fd.png"));
+                    }
+                }
+
                 // Re-open clean scene without saving temporary poses
                 EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-                Debug.Log("[StrikeEleven][Verify] Captured all 3 Phase 11 audit screenshots.");
+                Debug.Log("[StrikeEleven][Verify] Captured all 4 Phase 12 audit screenshots.");
             }
             catch (System.Exception ex)
             {
@@ -260,6 +322,20 @@ namespace StrikeEleven.Editor
             SetRot(root, "VisualRoot/LeftLegPivot/LeftKneePivot", 5f, 0f, 0f);
             SetRot(root, "VisualRoot/RightLegPivot", 0f, 0f, 0f);
             SetRot(root, "VisualRoot/RightLegPivot/RightKneePivot", 5f, 0f, 0f);
+        }
+
+        private static void PoseKickFollowThrough(Transform root)
+        {
+            SetRot(root, "VisualRoot/TorsoPivot", -14f, 12f, -5f);
+            SetRot(root, "VisualRoot/TorsoPivot/HeadPivot", 8f, -10f, 0f);
+            SetRot(root, "VisualRoot/TorsoPivot/LeftArmPivot", -42f, 0f, 24f);
+            SetRot(root, "VisualRoot/TorsoPivot/LeftArmPivot/LeftElbowPivot", -45f, 0f, 0f);
+            SetRot(root, "VisualRoot/TorsoPivot/RightArmPivot", 34f, 0f, -18f);
+            SetRot(root, "VisualRoot/TorsoPivot/RightArmPivot/RightElbowPivot", -35f, 0f, 0f);
+            SetRot(root, "VisualRoot/LeftLegPivot", 16f, 0f, 0f);
+            SetRot(root, "VisualRoot/LeftLegPivot/LeftKneePivot", 24f, 0f, 0f);
+            SetRot(root, "VisualRoot/RightLegPivot", -58f, 0f, 0f);
+            SetRot(root, "VisualRoot/RightLegPivot/RightKneePivot", 8f, 0f, 0f);
         }
 
         private static void SetRot(Transform root, string path, float x, float y, float z)

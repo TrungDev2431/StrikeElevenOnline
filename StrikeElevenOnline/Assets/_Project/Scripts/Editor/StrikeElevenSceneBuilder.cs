@@ -139,23 +139,32 @@ namespace StrikeEleven.Editor
                 EditorUtility.SetDirty(rpAsset);
             }
 
-            // Sync Phase 10 physics & rules defaults onto existing assets
-            ballCfg.MagnusCoefficient = 0.105f;
+            // Sync Phase 10/12 physics & rules defaults onto existing assets
+            ballCfg.GroundDamping = 0.72f;
+            ballCfg.MagnusCoefficient = 0.155f;
             ballCfg.MaxSpeed = 44f;
-            ballCfg.MaxSpinRadPerSec = 32f;
-            ballCfg.KickImmunitySeconds = 0.22f;
+            ballCfg.MaxSpinRadPerSec = 36f;
+            ballCfg.TouchStrideInterval = 0.26f;
+            ballCfg.SoftControlMaxDistance = 1.35f;
+            ballCfg.KnockOnMaxDistance = 2.65f;
+            ballCfg.FirstTouchDamping = 0.42f;
+            ballCfg.KickImmunitySeconds = 0.30f;
+            ballCfg.MinPassSpeed = 13.0f;
+            ballCfg.MaxPassSpeed = 23.0f;
+            ballCfg.MinThroughSpeed = 14.5f;
+            ballCfg.MaxThroughSpeed = 25.5f;
             ballCfg.FinesseSpeedMultiplier = 0.90f;
-            ballCfg.FinesseSpinRadPerSec = 26f;
+            ballCfg.FinesseSpinRadPerSec = 32f;
             ballCfg.PowerDriveMinSpeed = 28f;
             ballCfg.PowerDriveMaxSpeed = 42f;
-            ballCfg.TrailMinSpeed = 11.5f;
+            ballCfg.TrailMinSpeed = 9.5f;
             EditorUtility.SetDirty(ballCfg);
 
             rules.TrophyCeremonySeconds = 7.5f;
             rules.EnableGoldenGoalOnDraw = true;
             rules.GoldenGoalDurationSeconds = 45f;
-            rules.PowerDriveImpulse = 0.62f;
-            rules.PowerDriveHitStopSeconds = 0.065f;
+            rules.PowerDriveImpulse = 0.78f;
+            rules.PowerDriveHitStopSeconds = 0.075f;
             EditorUtility.SetDirty(rules);
 
             Dictionary<string, Mesh> ballMeshes = LoadFbxMeshes(RootPath + "/Models/SoccerBall_32Panel.fbx");
@@ -170,6 +179,8 @@ namespace StrikeEleven.Editor
             Texture2D ballTex = CreateOrLoadBallTexture(RootPath + "/Materials/Ball_Pattern.png");
             Texture2D netTex = CreateOrLoadNetTexture(RootPath + "/Materials/GoalNet_Grid.png");
             Texture2D ringTex = CreateOrLoadActiveRingTexture(RootPath + "/Materials/ActiveRing_Halo.png");
+            Texture2D whiteRingTex = CreateOrLoadWhiteRingMaskTexture(RootPath + "/Materials/Ring_WhiteMask.png");
+            Texture2D sparkTex = CreateOrLoadSoftSparkTexture(RootPath + "/Materials/KickSpark_Soft.png");
             Texture2D adTex = CreateOrLoadAdBoardTexture(RootPath + "/Materials/AdBoard_Banner.png");
             Texture2D microGrassTex = CreateOrLoadMicroGrassTexture(RootPath + "/Materials/Turf_MicroGrass.png");
             Texture2D grassNorm = LoadTextureAsset(RootPath + "/Textures/Grass_Normal_1k.jpg", isNormalMap: true);
@@ -208,9 +219,13 @@ namespace StrikeEleven.Editor
             var matStage = CreateOrLoadMetallicMat("Mat_StageDark", Palette.HudBorder, 0.25f, 0.45f);
             var matBannerBlue = CreateOrLoadUrpMat("Mat_BannerBlue", Palette.HomePrimary, 0.35f, emission: true);
 
-            var pmBall = CreateOrLoadPhysicsMat("BallPhysicsMat", 0.28f, 0.22f, 0.60f, PhysicsMaterialCombine.Maximum);
+            var pmBall = CreateOrLoadPhysicsMat("BallPhysicsMat", 0.28f, 0.22f, 0.58f, PhysicsMaterialCombine.Average);
             var pmPitch = CreateOrLoadPhysicsMat("PitchPhysicsMat", 0.48f, 0.42f, 0.14f, PhysicsMaterialCombine.Average);
             var pmNet = CreateOrLoadPhysicsMat("NetPhysicsMat", 0.60f, 0.60f, 0.12f, PhysicsMaterialCombine.Minimum);
+            var pmPlayer = CreateOrLoadPhysicsMat("PlayerPhysicsMat", 0.35f, 0.35f, 0.05f, PhysicsMaterialCombine.Minimum);
+
+            var matShockwave = CreateOrLoadUnlitTransparentMat("Mat_KickShockwave", new Color(1f, 0.45f, 0.08f, 0.96f), whiteRingTex);
+            var matPassTarget = CreateOrLoadUnlitTransparentMat("Mat_PassTargetRing", Palette.AccentGold, whiteRingTex);
 
             VolumeProfile postProfile = CreateOrLoadPostProfile(RootPath + "/Materials/MatchPostProfile.asset");
             Sprite fillSprite = CreateOrLoadWhiteFillSprite(RootPath + "/Materials/UI_WhiteFill.png");
@@ -241,6 +256,9 @@ namespace StrikeEleven.Editor
             replayRecorder.transform.SetParent(systemsRoot.transform);
 
             ParticleSystem confetti = BuildGoalConfetti(systemsRoot.transform, matConfetti);
+            ParticleSystem kickBurst = BuildKickImpactBurst(systemsRoot.transform, sparkTex);
+            Transform kickShockwave = BuildGroundEffectRing(systemsRoot.transform, "KickShockwaveRing", matShockwave, 1.0f);
+            Transform passTargetRing = BuildGroundEffectRing(systemsRoot.transform, "PassTargetRing", matPassTarget, 1.75f);
 
             BuildGoal(pitch, TeamSide.Home, matPost, matNet, pmNet, matchManager, goalMeshes);
             BuildGoal(pitch, TeamSide.Away, matPost, matNet, pmNet, matchManager, goalMeshes);
@@ -258,8 +276,8 @@ namespace StrikeEleven.Editor
             homeTeam.Initialize(TeamSide.Home, true, awayTeam, ball, pitch, stats, inputBrain);
             awayTeam.Initialize(TeamSide.Away, false, homeTeam, ball, pitch, stats, null);
 
-            homeTeam.RegisterPlayers(SpawnSquad(TeamSide.Home, homeTeam, awayTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matEyes, matRing, matRunBadge, playerMeshes));
-            awayTeam.RegisterPlayers(SpawnSquad(TeamSide.Away, awayTeam, homeTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matEyes, matRing, matRunBadge, playerMeshes));
+            homeTeam.RegisterPlayers(SpawnSquad(TeamSide.Home, homeTeam, awayTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matEyes, matRing, matRunBadge, playerMeshes, pmPlayer));
+            awayTeam.RegisterPlayers(SpawnSquad(TeamSide.Away, awayTeam, homeTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matEyes, matRing, matRunBadge, playerMeshes, pmPlayer));
 
             SaveReusablePrefabs(ball.gameObject, homeTeam, awayTeam);
 
@@ -274,6 +292,7 @@ namespace StrikeEleven.Editor
                 pitch, rules, ball, homeTeam, awayTeam, hud,
                 impulseSource, confetti, audioSource, crowd, replayRecorder, startAtTitleMenu: true, crowdSource: crowdAudioSource);
             matchManager.ConfigurePhase10(ceremony, broadcastVcam);
+            matchManager.ConfigurePhase12(kickBurst, kickShockwave, passTargetRing);
 
             var netSessionGo = new GameObject("NetworkSession");
             var utp = netSessionGo.AddComponent<UnityTransport>();
@@ -580,6 +599,79 @@ namespace StrikeEleven.Editor
                 File.WriteAllBytes(path, tex.EncodeToPNG());
                 Object.DestroyImmediate(tex);
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        private static Texture2D CreateOrLoadWhiteRingMaskTexture(string path)
+        {
+            const int s = 128;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            for (int y = 0; y < s; y++)
+            {
+                float ny = (y / (float)(s - 1)) * 2f - 1f;
+                for (int x = 0; x < s; x++)
+                {
+                    float nx = (x / (float)(s - 1)) * 2f - 1f;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float alpha = 0f;
+                    if (r >= 0.60f && r < 0.72f)
+                    {
+                        alpha = Mathf.Lerp(0f, 0.72f, (r - 0.60f) / 0.12f);
+                    }
+                    else if (r >= 0.72f && r <= 0.88f)
+                    {
+                        alpha = 1f;
+                    }
+                    else if (r > 0.88f && r <= 0.97f)
+                    {
+                        alpha = Mathf.Lerp(1f, 0f, (r - 0.88f) / 0.09f);
+                    }
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            }
+            tex.Apply();
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null)
+            {
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.alphaIsTransparency = true;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        private static Texture2D CreateOrLoadSoftSparkTexture(string path)
+        {
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            for (int y = 0; y < s; y++)
+            {
+                float ny = (y / (float)(s - 1)) * 2f - 1f;
+                for (int x = 0; x < s; x++)
+                {
+                    float nx = (x / (float)(s - 1)) * 2f - 1f;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float alpha = Mathf.Clamp01(1f - r);
+                    alpha = alpha * alpha;
+                    float core = Mathf.Clamp01(1f - r * 2.1f);
+                    float rgb = Mathf.Lerp(0.95f, 1f, core);
+                    tex.SetPixel(x, y, new Color(rgb, rgb, rgb, alpha));
+                }
+            }
+            tex.Apply();
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null)
+            {
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.alphaIsTransparency = true;
+                importer.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
@@ -1256,6 +1348,71 @@ namespace StrikeEleven.Editor
             return ps;
         }
 
+        private static ParticleSystem BuildKickImpactBurst(Transform parent, Texture2D sparkTex)
+        {
+            var go = new GameObject("KickImpactBurst");
+            go.transform.SetParent(parent, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.duration = 0.5f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.18f, 0.38f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(4.0f, 11.5f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.24f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.42f, 0.12f, 1f), Palette.AccentGold);
+            main.gravityModifier = 0.65f;
+
+            var emission = ps.emission;
+            emission.enabled = true;
+            emission.rateOverTime = 0f;
+
+            var sol = ps.sizeOverLifetime;
+            sol.enabled = true;
+            sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0.05f));
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 32f;
+            shape.radius = 0.18f;
+
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            Shader sparkShader = Shader.Find("Sprites/Default");
+            if (sparkShader != null)
+            {
+                string sparkMatPath = RootPath + "/Materials/Mat_KickSpark.mat";
+                var sparkMat = AssetDatabase.LoadAssetAtPath<Material>(sparkMatPath);
+                if (sparkMat == null)
+                {
+                    sparkMat = new Material(sparkShader);
+                    AssetDatabase.CreateAsset(sparkMat, sparkMatPath);
+                }
+                sparkMat.shader = sparkShader;
+                if (sparkTex != null) sparkMat.SetTexture("_MainTex", sparkTex);
+                EditorUtility.SetDirty(sparkMat);
+                renderer.sharedMaterial = sparkMat;
+            }
+            return ps;
+        }
+
+        private static Transform BuildGroundEffectRing(Transform parent, string name, Material mat, float scale)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, 0.04f, 0f);
+            go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            go.transform.localScale = new Vector3(scale, scale, 1f);
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.SetActive(false);
+            return go.transform;
+        }
+
         private static void BuildPitch(
             PitchConfigSO pitch, Material turfLight, Material turfDark, Material surround, Material lineMat, PhysicsMaterial pmPitch)
         {
@@ -1493,7 +1650,7 @@ namespace StrikeEleven.Editor
             TeamSide side, TeamManager team, TeamManager opp, BallPhysics ball, PitchConfigSO pitch,
             BallPhysicsConfigSO ballCfg, PlayerStatsSO stats, Material skinMat, Material hairMat,
             Material bootMat, Material visorMat, Material eyesMat, Material ringMat, Material runMat,
-            Dictionary<string, Mesh> playerMeshes)
+            Dictionary<string, Mesh> playerMeshes, PhysicsMaterial pmPlayer)
         {
             var root = new GameObject(side == TeamSide.Home ? "Squad_Home" : "Squad_Away");
             var shirtMat = CreateOrLoadUrpMat(side == TeamSide.Home ? "Mat_HomeJersey" : "Mat_AwayJersey", side == TeamSide.Home ? Palette.HomePrimary : Palette.AwayPrimary, 0.25f);
@@ -1532,6 +1689,7 @@ namespace StrikeEleven.Editor
                 cap.center = new Vector3(0f, 0.9f, 0f);
                 cap.height = 1.8f;
                 cap.radius = 0.42f;
+                cap.material = pmPlayer;
 
                 go.AddComponent<PlayerMotor>();
                 go.AddComponent<BallActions>();
@@ -1987,6 +2145,9 @@ namespace StrikeEleven.Editor
                 pauseControlsBtn.GetComponentInChildren<TextMeshProUGUI>());
             hud.WireAuditShell(gameplayHudRoot, ftMainMenuBtn, sfxSlider, crowdSlider, fadeGroup);
             hud.WirePhase10Extras(titleGuideBtn, pauseGuideBtn, guidePanel, guideCloseBtn, col1, col2, col3, powerSkillLabel, ceremonyBanner, ceremonyTxt);
+            var shotCalloutTxt = CreateText(gameplayHudRoot.transform, "ShotCalloutText", "", 36, Palette.AccentGold, new Vector2(0f, 230f), new Vector2(760f, 64f), font);
+            shotCalloutTxt.gameObject.SetActive(false);
+            hud.WirePhase12Extras(shotCalloutTxt);
             return hud;
         }
 

@@ -21,6 +21,8 @@ namespace StrikeEleven.Ball
         private float _dribbleTouchTimer;
         private float _knockOnTimer;
         private float _flightAge;
+        private Collider _ignoredKickerCollider;
+        private float _ignoredKickerTimer;
         private Vector3 _lastValidPitchPos;
 
         public PlayerAgent CurrentOwner { get; private set; }
@@ -40,12 +42,39 @@ namespace StrikeEleven.Ball
         public event Action<Vector3, KickType, float> OnBallKicked;
         public event Action<Vector3, float> OnPostHit;
         public event Action<Vector3> OnOutOfBoundsReset;
+        public event Action<PlayerAgent, Vector3> OnKnockOnTriggered;
 
         private void Awake()
         {
             CacheComponents();
             ApplyPhysicsSettings();
             _lastValidPitchPos = transform.position;
+        }
+
+        private void OnDestroy()
+        {
+            RestoreIgnoredKickerCollision();
+        }
+
+        private void IgnoreKickerCollision(PlayerAgent kicker, float duration)
+        {
+            RestoreIgnoredKickerCollision();
+            if (kicker == null || _collider == null) return;
+            Collider kickerCol = kicker.GetComponent<Collider>();
+            if (kickerCol == null) return;
+            Physics.IgnoreCollision(_collider, kickerCol, true);
+            _ignoredKickerCollider = kickerCol;
+            _ignoredKickerTimer = duration;
+        }
+
+        private void RestoreIgnoredKickerCollision()
+        {
+            if (_collider != null && _ignoredKickerCollider != null)
+            {
+                Physics.IgnoreCollision(_collider, _ignoredKickerCollider, false);
+            }
+            _ignoredKickerCollider = null;
+            _ignoredKickerTimer = 0f;
         }
 
         private void CacheComponents()
@@ -118,6 +147,14 @@ namespace StrikeEleven.Ball
             {
                 _dribbleTouchTimer = Mathf.Max(0f, _dribbleTouchTimer - dt);
             }
+            if (_ignoredKickerTimer > 0f)
+            {
+                _ignoredKickerTimer -= dt;
+                if (_ignoredKickerTimer <= 0f)
+                {
+                    RestoreIgnoredKickerCollision();
+                }
+            }
 
             if (CurrentOwner != null)
             {
@@ -158,14 +195,22 @@ namespace StrikeEleven.Ball
             direction.y = 0f;
             direction.Normalize();
 
+            // Detach cleanly so Knock-On ball travels independently ahead of the player
+            CurrentOwner = null;
+            ControlMode = BallControlMode.FreeBall;
+            LastKicker = owner;
+            _kickImmunityTimer = 0.22f;
             _knockOnTimer = 0.55f;
             _dribbleTouchTimer = 0.42f;
-            float speed = Mathf.Max(owner.Motor.HorizontalVelocity.magnitude + 4.8f, 11.2f);
+            IgnoreKickerCollision(owner, 0.22f);
+
+            float speed = Mathf.Max(owner.Motor != null ? owner.Motor.HorizontalVelocity.magnitude + 6.5f : 13.5f, 13.5f);
             Vector3 desiredVel = direction * speed;
             desiredVel.y = Mathf.Max(_rb.linearVelocity.y, 0.35f);
             _rb.WakeUp();
             _rb.linearVelocity = desiredVel;
             _rb.angularVelocity = Vector3.Cross(Vector3.up, desiredVel) / Mathf.Max(0.08f, _config.Radius);
+            OnKnockOnTriggered?.Invoke(owner, direction);
         }
 
         private void ApplyTouchBasedDribble(float dt)
@@ -188,76 +233,70 @@ namespace StrikeEleven.Ball
                 return;
             }
 
-            // Outfield decoupled Touch-Based Dribbling (real free Rigidbody between strides!)
+            // True free-ball touch dribbling: NO positional servo magnet!
             ControlMode = BallControlMode.TouchDribble;
             Vector3 ownerPos = CurrentOwner.transform.position;
             Vector3 diff = _rb.position - ownerPos;
             diff.y = 0f;
             float horizDist = diff.magnitude;
 
-            float maxDetach = IsKnockOnActive ? _config.KnockOnMaxDistance : _config.SoftControlMaxDistance;
-            if (horizDist > maxDetach || _rb.position.y > 1.35f)
+            float maxDetach = _config.SoftControlMaxDistance;
+            if (horizDist > maxDetach || _rb.position.y > 0.95f)
             {
-                ReleaseOwner(0.06f);
+                ReleaseOwner(0.04f);
                 return;
             }
 
-            Vector3 ownerVel = CurrentOwner.Motor.HorizontalVelocity;
+            Vector3 ownerVel = CurrentOwner.Motor != null ? CurrentOwner.Motor.HorizontalVelocity : Vector3.zero;
             float ownerSpeed = ownerVel.magnitude;
 
-            // Between foot touches, ball rolls freely under real PhysX gravity & friction!
-            if (_dribbleTouchTimer > 0f || horizDist > 1.25f || _rb.position.y > 0.65f)
+            // Walk away from the ball -> genuinely leave it rolling freely behind!
+            if (ownerSpeed > 0.45f && horizDist > 0.52f)
+            {
+                Vector3 moveDirCheck = ownerVel / ownerSpeed;
+                if (Vector3.Dot(moveDirCheck, diff / horizDist) < -0.35f)
+                {
+                    ReleaseOwner(0.10f);
+                    return;
+                }
+            }
+
+            // When standing still, let natural turf friction roll the ball unless actively jockeying close
+            if (ownerSpeed <= 0.35f)
+            {
+                if (CurrentOwner.Motor != null && CurrentOwner.Motor.IsJockeying && horizDist <= 0.85f)
+                {
+                    Vector3 flat = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
+                    Vector3 damped = Vector3.Lerp(flat, Vector3.zero, Mathf.Clamp01(dt * 6f));
+                    _rb.linearVelocity = new Vector3(damped.x, _rb.linearVelocity.y, damped.z);
+                }
+                return;
+            }
+
+            // Between foot pushes, the ball rolls 100% freely under real PhysX friction & gravity!
+            if (_dribbleTouchTimer > 0f || horizDist > 0.98f || _rb.position.y > 0.62f)
             {
                 return;
             }
 
             _rb.WakeUp();
-            if (ownerSpeed <= 0.35f)
-            {
-                // Natural foot settle when player stops moving
-                Vector3 flat = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
-                Vector3 damped = Vector3.Lerp(flat, Vector3.zero, Mathf.Clamp01(dt * 12f + 0.35f));
-                _rb.linearVelocity = new Vector3(damped.x, _rb.linearVelocity.y, damped.z);
-                _dribbleTouchTimer = 0.08f;
-                return;
-            }
-
             Vector3 moveDir = ownerVel / ownerSpeed;
-            Vector3 flatBallVel = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
-            bool sharpReversal = flatBallVel.sqrMagnitude > 12.25f && Vector3.Dot(flatBallVel.normalized, moveDir) < -0.25f;
+            bool isJockey = CurrentOwner.Motor != null && CurrentOwner.Motor.IsJockeying;
+            bool isSprinting = CurrentOwner.Motor != null && CurrentOwner.Motor.IsSprinting;
 
-            if (sharpReversal)
-            {
-                // Trap/cushion touch before pushing into opposite direction
-                Vector3 cushioned = flatBallVel * 0.22f + moveDir * 2.2f;
-                _rb.linearVelocity = new Vector3(cushioned.x, _rb.linearVelocity.y, cushioned.z);
-                _dribbleTouchTimer = 0.16f;
-                return;
-            }
+            // Pure forward boot-push impulse along player's movement direction (no target position snapping)
+            float pushSpeed = isJockey ? Mathf.Max(ownerSpeed * 1.06f, 3.2f)
+                : isSprinting ? Mathf.Max(ownerSpeed * 1.26f + 2.1f, 9.2f)
+                : Mathf.Max(ownerSpeed * 1.18f + 1.1f, 5.2f);
+            Vector3 flatVel = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
+            Vector3 nextFlat = Vector3.Lerp(flatVel, moveDir * pushSpeed, isJockey ? 0.72f : 0.62f);
 
-            bool isJockey = CurrentOwner.Motor.IsJockeying;
-            bool isSprinting = CurrentOwner.Motor.IsSprinting;
-            float leadDist = IsKnockOnActive ? _config.TouchLeadKnockOn
-                : isJockey ? _config.TouchLeadJockey
-                : isSprinting ? _config.TouchLeadSprint
-                : _config.TouchLeadJog;
-            float strideInterval = isSprinting ? Mathf.Max(0.18f, _config.TouchStrideInterval * 0.78f)
-                : isJockey ? Mathf.Max(0.18f, _config.TouchStrideInterval * 0.85f)
-                : _config.TouchStrideInterval;
-
-            Vector3 desiredBallPos = ownerPos + moveDir * leadDist;
-            Vector3 toTarget = desiredBallPos - _rb.position;
-            toTarget.y = 0f;
-            Vector3 touchVel = ownerVel + toTarget / Mathf.Max(0.14f, strideInterval * 1.15f);
-            float maxTouchSpd = Mathf.Max(ownerSpeed + 4.5f, _config.MaxPassSpeed * 0.65f);
-            touchVel = Vector3.ClampMagnitude(touchVel, maxTouchSpd);
-
-            _rb.linearVelocity = new Vector3(touchVel.x, Mathf.Max(_rb.linearVelocity.y, 0.08f), touchVel.z);
+            _rb.linearVelocity = new Vector3(nextFlat.x, Mathf.Max(_rb.linearVelocity.y, 0.05f), nextFlat.z);
             if (_rb.linearVelocity.sqrMagnitude > 0.15f)
             {
                 _rb.angularVelocity = Vector3.Cross(Vector3.up, _rb.linearVelocity) / Mathf.Max(0.08f, _config.Radius);
             }
-            _dribbleTouchTimer = strideInterval;
+            _dribbleTouchTimer = isSprinting ? 0.22f : (isJockey ? 0.20f : 0.26f);
         }
 
         private void ApplyKnuckleballFlutter()
@@ -403,27 +442,43 @@ namespace StrikeEleven.Ball
             IntendedReceiver = intendedReceiver;
             _knockOnTimer = 0f;
             _flightAge = 0f;
-            _kickImmunityTimer = _config != null ? _config.KickImmunitySeconds : 0.22f;
+            _kickImmunityTimer = _config != null ? _config.KickImmunitySeconds : 0.30f;
+
+            // Ignore collision with kicker's own capsule so 360-degree & backward passes never ricochet back!
+            IgnoreKickerCollision(kicker, 0.32f);
 
             if (kicker != null && initialVelocity.sqrMagnitude > 0.01f)
             {
-                Vector3 dir = new Vector3(initialVelocity.x, 0f, initialVelocity.z).normalized;
-                Vector3 startPos = _rb.position;
-                // Only nudge out if ball is overlapping right inside player's capsule (avoid jarring teleport!)
-                if (Vector3.Distance(startPos, kicker.transform.position) < 0.45f)
+                Vector3 flatVel = new Vector3(initialVelocity.x, 0f, initialVelocity.z);
+                if (flatVel.sqrMagnitude > 0.01f)
                 {
-                    startPos = kicker.transform.position + dir * 0.62f;
-                    startPos.y = Mathf.Max(startPos.y, _config != null ? _config.Radius + 0.04f : 0.25f);
-                    _rb.position = startPos;
+                    Vector3 dir = flatVel.normalized;
+                    Vector3 startPos = _rb.position;
+                    Vector3 diffFromKicker = startPos - kicker.transform.position;
+                    diffFromKicker.y = 0f;
+                    if (diffFromKicker.magnitude < 0.35f)
+                    {
+                        startPos = kicker.transform.position + dir * 0.48f;
+                        startPos.y = Mathf.Max(startPos.y, _config != null ? _config.Radius + 0.04f : 0.25f);
+                        _rb.position = startPos;
+                    }
                 }
             }
 
             float maxSpeed = _config != null ? _config.MaxSpeed : 44f;
-            float maxSpin = _config != null ? _config.MaxSpinRadPerSec : 32f;
+            float maxSpin = _config != null ? _config.MaxSpinRadPerSec : 36f;
+
+            Vector3 clampedVel = Vector3.ClampMagnitude(initialVelocity, maxSpeed);
+            Vector3 finalSpin = angularSpinRadPerSec;
+            if (finalSpin.sqrMagnitude < 0.01f && clampedVel.sqrMagnitude > 0.5f)
+            {
+                float radius = _config != null ? Mathf.Max(0.08f, _config.Radius) : 0.22f;
+                finalSpin = Vector3.Cross(Vector3.up, clampedVel) / radius * 0.65f;
+            }
 
             _rb.WakeUp();
-            _rb.linearVelocity = Vector3.ClampMagnitude(initialVelocity, maxSpeed);
-            _rb.angularVelocity = Vector3.ClampMagnitude(angularSpinRadPerSec, maxSpin);
+            _rb.linearVelocity = clampedVel;
+            _rb.angularVelocity = Vector3.ClampMagnitude(finalSpin, maxSpin);
 
             OnBallKicked?.Invoke(_rb.position, kickType, Mathf.Clamp01(power01));
         }
@@ -431,6 +486,7 @@ namespace StrikeEleven.Ball
         public void ResetTo(Vector3 worldPosition)
         {
             CacheComponents();
+            RestoreIgnoredKickerCollision();
             if (CurrentOwner != null)
             {
                 CurrentOwner.SetHoldingBallInHands(false);
@@ -483,24 +539,34 @@ namespace StrikeEleven.Ball
             switch (LastKickType)
             {
                 case KickType.PowerDriveFD:
-                    _trail.startColor = new Color(1f, 0.35f, 0.12f, 0.95f);
-                    _trail.endColor = new Color(1f, 0.83f, 0.28f, 0f);
-                    _trail.startWidth = 0.28f;
+                    _trail.startColor = new Color(1f, 0.32f, 0.08f, 0.96f);
+                    _trail.endColor = new Color(1f, 0.85f, 0.22f, 0f);
+                    _trail.startWidth = 0.36f;
+                    _trail.time = 0.42f;
                     break;
                 case KickType.FinesseShot:
-                    _trail.startColor = new Color(0.16f, 0.94f, 1f, 0.90f);
-                    _trail.endColor = new Color(1f, 0.83f, 0.28f, 0f);
-                    _trail.startWidth = 0.24f;
+                    _trail.startColor = new Color(0.16f, 0.95f, 1f, 0.94f);
+                    _trail.endColor = new Color(1f, 0.84f, 0.28f, 0f);
+                    _trail.startWidth = 0.30f;
+                    _trail.time = 0.48f;
                     break;
                 case KickType.LowDrivenDD:
-                    _trail.startColor = new Color(1f, 0.82f, 0.24f, 0.90f);
+                    _trail.startColor = new Color(1f, 0.86f, 0.24f, 0.92f);
                     _trail.endColor = new Color(1f, 1f, 1f, 0f);
-                    _trail.startWidth = 0.20f;
+                    _trail.startWidth = 0.24f;
+                    _trail.time = 0.34f;
+                    break;
+                case KickType.PowerShot:
+                    _trail.startColor = new Color(1f, 0.95f, 0.72f, 0.85f);
+                    _trail.endColor = new Color(1f, 0.72f, 0.22f, 0f);
+                    _trail.startWidth = 0.26f;
+                    _trail.time = 0.34f;
                     break;
                 default:
-                    _trail.startColor = new Color(0.95f, 0.98f, 1f, 0.65f);
+                    _trail.startColor = new Color(0.95f, 0.98f, 1f, 0.62f);
                     _trail.endColor = new Color(0.16f, 0.94f, 1f, 0f);
-                    _trail.startWidth = 0.18f;
+                    _trail.startWidth = 0.16f;
+                    _trail.time = 0.24f;
                     break;
             }
         }

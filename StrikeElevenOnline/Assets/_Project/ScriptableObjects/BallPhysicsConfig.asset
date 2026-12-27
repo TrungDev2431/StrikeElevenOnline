@@ -14,31 +14,31 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   Radius: 0.22
   Mass: 0.45
-  GroundDamping: 1.35
+  GroundDamping: 0.72
   AirDamping: 0.28
   AngularDamping: 1.1
   GroundCheckHeight: 0.3
-  MagnusCoefficient: 0.105
+  MagnusCoefficient: 0.155
   MaxSpeed: 44
-  MaxSpinRadPerSec: 32
+  MaxSpinRadPerSec: 36
   DribbleOffsetForward: 0.85
   DribbleSpringStiffness: 58
   DribbleSpringDamping: 9.5
   DribbleMaxStretch: 2.1
-  TouchStrideInterval: 0.28
+  TouchStrideInterval: 0.26
   TouchLeadJockey: 0.62
   TouchLeadJog: 1.05
   TouchLeadSprint: 1.58
   TouchLeadKnockOn: 2.55
-  SoftControlMaxDistance: 2.15
-  KnockOnMaxDistance: 3.1
-  FirstTouchDamping: 0.32
-  KickImmunitySeconds: 0.22
+  SoftControlMaxDistance: 1.35
+  KnockOnMaxDistance: 2.65
+  FirstTouchDamping: 0.42
+  KickImmunitySeconds: 0.3
   TackleStealImmunitySeconds: 0.35
-  MinPassSpeed: 10.5
-  MaxPassSpeed: 20.5
-  MinThroughSpeed: 12.5
-  MaxThroughSpeed: 23.5
+  MinPassSpeed: 13
+  MaxPassSpeed: 23
+  MinThroughSpeed: 14.5
+  MaxThroughSpeed: 25.5
   MinLobSpeed: 12
   MaxLobSpeed: 20
   LobUpwardRatio: 0.58
@@ -50,5 +50,5 @@ MonoBehaviour:
   PowerDriveKnuckleStrength: 3.2
   LowDrivenMaxHeightVel: 0.85
   FinesseSpeedMultiplier: 0.9
-  FinesseSpinRadPerSec: 26
-  TrailMinSpeed: 11.5
+  FinesseSpinRadPerSec: 32
+  TrailMinSpeed: 9.5

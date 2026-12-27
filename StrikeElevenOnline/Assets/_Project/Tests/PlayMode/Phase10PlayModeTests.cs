@@ -1,5 +1,6 @@
 using System.Collections;
 using NUnit.Framework;
+using StrikeEleven.Ball;
 using StrikeEleven.Core;
 using StrikeEleven.Player;
 using StrikeEleven.UI;
@@ -192,6 +193,128 @@ namespace StrikeEleven.Tests.PlayMode
             Assert.IsNotNull(trophyMr, "Missing active ChampionshipTrophy MeshRenderer.");
             Assert.GreaterOrEqual(trophyMr.bounds.size.y, 0.45f, $"Trophy height too small: {trophyMr.bounds.size.y:F3}m.");
             Assert.LessOrEqual(trophyMr.bounds.size.y, 0.85f, $"Trophy height too large: {trophyMr.bounds.size.y:F3}m.");
+
+            mm.OpenMainMenu();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator FreeBall_SeparatesFromPlayer_WhenRunningAway_AndNeverSticks()
+        {
+            yield return LoadMatchScene();
+
+            MatchManager mm = Object.FindFirstObjectByType<MatchManager>();
+            Assert.IsNotNull(mm);
+            mm.ForcePlayingForImmediatePlay();
+            yield return new WaitForFixedUpdate();
+
+            PlayerAgent fwd = mm.HomeTeam.FindByRole(PlayerRole.Forward);
+            Assert.IsNotNull(fwd);
+            BallPhysics ball = mm.Ball;
+            Assert.IsNotNull(ball);
+
+            // Isolate ball & Home_Forward in open pitch (disable AI team stealing the loose ball during test)
+            mm.AwayTeam.SetMatchPlayable(false);
+            fwd.SetBrain(null);
+            ball.ResetTo(new Vector3(0f, 0.24f, 0f));
+            fwd.Motor.ResetMotor(new Vector3(-0.75f, 0f, 0f), Quaternion.LookRotation(Vector3.right, Vector3.up));
+            ball.SetOwner(fwd, 0f);
+            Assert.AreEqual(fwd, ball.CurrentOwner);
+
+            // Sprint away in -X direction (away from the ball!) for ~0.55s of real PhysX ticks
+            float elapsed = 0f;
+            while (elapsed < 0.55f)
+            {
+                fwd.Motor.SetMoveInput(Vector3.left, sprint: true, hasBall: ball.CurrentOwner == fwd);
+                yield return new WaitForFixedUpdate();
+                elapsed += Time.fixedDeltaTime;
+            }
+
+            float dist = Vector3.Distance(
+                new Vector3(fwd.transform.position.x, 0f, fwd.transform.position.z),
+                new Vector3(ball.Position.x, 0f, ball.Position.z));
+            Assert.IsNull(ball.CurrentOwner, "Running away from ball must release ownership cleanly.");
+            Assert.AreEqual(BallControlMode.FreeBall, ball.ControlMode);
+            Assert.Greater(dist, 2.5f, $"Expected player to walk free from ball (> 2.5m), got {dist:F2}m.");
+
+            mm.OpenMainMenu();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator BackwardPass_ClearsKickerOwnCapsule_AndTravelsCleanly()
+        {
+            yield return LoadMatchScene();
+
+            MatchManager mm = Object.FindFirstObjectByType<MatchManager>();
+            Assert.IsNotNull(mm);
+            mm.ForcePlayingForImmediatePlay();
+            yield return new WaitForFixedUpdate();
+
+            mm.AwayTeam.SetMatchPlayable(false);
+            PlayerAgent fwd = mm.HomeTeam.FindByRole(PlayerRole.Forward);
+            fwd.SetBrain(null);
+            BallPhysics ball = mm.Ball;
+            Assert.IsNotNull(fwd);
+            Assert.IsNotNull(ball);
+
+            // Place ball 0.75m IN FRONT of kicker (+X), then pass 180 deg backward (-X) right across kicker's capsule!
+            float kickerX = -1.6f;
+            fwd.Motor.ResetMotor(new Vector3(kickerX, 0f, 0f), Quaternion.LookRotation(Vector3.right, Vector3.up));
+            ball.ResetTo(new Vector3(kickerX + 0.75f, 0.24f, 0f));
+            ball.SetOwner(fwd, 0f);
+            Physics.SyncTransforms();
+
+            ball.Kick(fwd, new Vector3(-18f, 0.35f, 0f), Vector3.zero, KickType.GroundPass, 0.7f, null);
+
+            float elapsed = 0f;
+            while (elapsed < 0.38f)
+            {
+                fwd.Motor.SetMoveInput(Vector3.zero, sprint: false, hasBall: false);
+                yield return new WaitForFixedUpdate();
+                elapsed += Time.fixedDeltaTime;
+            }
+
+            Assert.AreNotEqual(fwd, ball.CurrentOwner, "Backward-passed ball must NOT bounce back and stick to kicker.");
+            Assert.Less(ball.Position.x, kickerX - 2.8f,
+                $"Expected backward pass to clear kicker capsule and travel < {kickerX - 2.8f:F2}, got x={ball.Position.x:F2}.");
+
+            mm.OpenMainMenu();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ShotVfx_BurstShockwavePassRingAndCallout_AreWiredAndTriggerOnFD()
+        {
+            yield return LoadMatchScene();
+
+            MatchManager mm = Object.FindFirstObjectByType<MatchManager>();
+            MatchHUD hud = Object.FindFirstObjectByType<MatchHUD>();
+            Assert.IsNotNull(mm);
+            Assert.IsNotNull(hud);
+            Assert.IsNotNull(mm.KickImpactBurst, "Missing KickImpactBurst ParticleSystem.");
+            Assert.IsNotNull(mm.KickShockwaveRing, "Missing KickShockwaveRing.");
+            Assert.IsNotNull(mm.PassTargetRing, "Missing PassTargetRing.");
+            Assert.IsNotNull(hud.ShotCalloutText, "Missing ShotCalloutText.");
+
+            mm.ForcePlayingForImmediatePlay();
+            yield return null;
+
+            PlayerAgent fwd = mm.HomeTeam.FindByRole(PlayerRole.Forward);
+            mm.Ball.ResetTo(fwd.transform.position + fwd.transform.forward * 0.7f + Vector3.up * 0.24f);
+            mm.Ball.SetOwner(fwd, 0f);
+            Assert.IsTrue(fwd.Actions.ExecutePowerDriveShot(Vector3.right, 0.85f));
+            yield return null;
+
+            Assert.IsTrue(mm.KickShockwaveRing.gameObject.activeSelf, "KickShockwaveRing should activate on FD shot.");
+            Assert.IsTrue(hud.ShotCalloutText.gameObject.activeSelf, "ShotCalloutText should appear on FD shot.");
+            Assert.AreEqual(VietnameseStrings.CalloutPowerDrive, hud.ShotCalloutText.text);
+
+            mm.Ball.ResetTo(fwd.transform.position + fwd.transform.forward * 0.7f + Vector3.up * 0.24f);
+            mm.Ball.SetOwner(fwd, 0f);
+            Assert.IsTrue(fwd.Actions.ExecuteFinesseShot(new Vector3(1f, 0f, 0.6f), 0.8f));
+            yield return null;
+            Assert.AreEqual(VietnameseStrings.CalloutFinesse, hud.ShotCalloutText.text);
 
             mm.OpenMainMenu();
             yield return null;

@@ -82,12 +82,16 @@ namespace StrikeEleven.UI
         [SerializeField] private GameObject _ceremonyBannerRoot;
         [SerializeField] private TextMeshProUGUI _ceremonyBannerText;
 
+        [Header("Phase 12 Shot Skill Callout")]
+        [SerializeField] private TextMeshProUGUI _shotCalloutText;
+
         [SerializeField] private MatchManager _matchManager;
         private Canvas _parentCanvas;
         private RectTransform _canvasRect;
         private Camera _mainCam;
         private Coroutine _goalAnimRoutine;
         private Coroutine _fadeRoutine;
+        private Coroutine _calloutRoutine;
         private int _lastHomeScore = -1;
         private int _lastAwayScore = -1;
         private int _lastClockSec = -1;
@@ -101,6 +105,7 @@ namespace StrikeEleven.UI
         public Button PauseGuideButton => _pauseGuideButton;
         public Button GuideCloseButton => _guideCloseButton;
         public GameObject CeremonyBannerRoot => _ceremonyBannerRoot;
+        public TextMeshProUGUI ShotCalloutText => _shotCalloutText;
 
         public GameObject TitlePanel => _titlePanel;
         public GameObject PausePanel => _pausePanel;
@@ -242,6 +247,70 @@ namespace StrikeEleven.UI
             _ceremonyBannerText = ceremonyBannerText;
         }
 
+        public void WirePhase12Extras(TextMeshProUGUI shotCalloutText)
+        {
+            _shotCalloutText = shotCalloutText;
+        }
+
+        public void ShowShotCallout(string text, Color color, float duration = 1.05f)
+        {
+            if (_shotCalloutText == null || string.IsNullOrEmpty(text)) return;
+            _shotCalloutText.text = text;
+            _shotCalloutText.color = new Color(color.r, color.g, color.b, 1f);
+            _shotCalloutText.rectTransform.localScale = Vector3.one;
+            _shotCalloutText.gameObject.SetActive(true);
+            if (!isActiveAndEnabled) return;
+            if (_calloutRoutine != null) StopCoroutine(_calloutRoutine);
+            _calloutRoutine = StartCoroutine(AnimateShotCallout(duration));
+        }
+
+        public void HideShotCallout()
+        {
+            if (_calloutRoutine != null)
+            {
+                StopCoroutine(_calloutRoutine);
+                _calloutRoutine = null;
+            }
+            if (_shotCalloutText != null) _shotCalloutText.gameObject.SetActive(false);
+        }
+
+        private IEnumerator AnimateShotCallout(float duration)
+        {
+            RectTransform rt = _shotCalloutText.rectTransform;
+            Color baseColor = _shotCalloutText.color;
+            const float inDur = 0.22f;
+            float fadeDur = Mathf.Max(0.18f, Mathf.Min(0.32f, duration * 0.28f));
+            float holdDur = Mathf.Max(0.12f, duration - inDur - fadeDur);
+
+            float t = 0f;
+            while (t < 1f)
+            {
+                t += Time.unscaledDeltaTime / inDur;
+                float s = EaseOutBack(Mathf.Clamp01(t));
+                rt.localScale = new Vector3(s, s, 1f);
+                yield return null;
+            }
+            rt.localScale = Vector3.one;
+
+            t = 0f;
+            while (t < holdDur)
+            {
+                t += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            t = 0f;
+            while (t < 1f)
+            {
+                t += Time.unscaledDeltaTime / fadeDur;
+                float a = Mathf.Lerp(1f, 0f, Mathf.Clamp01(t));
+                _shotCalloutText.color = new Color(baseColor.r, baseColor.g, baseColor.b, a);
+                yield return null;
+            }
+            _shotCalloutText.gameObject.SetActive(false);
+            _calloutRoutine = null;
+        }
+
         private void Awake()
         {
             if (_matchManager == null) _matchManager = FindFirstObjectByType<MatchManager>();
@@ -295,6 +364,7 @@ namespace StrikeEleven.UI
             if (_onlinePanel != null) _onlinePanel.SetActive(false);
             if (_guidePanel != null) _guidePanel.SetActive(false);
             HideCeremonyBanner();
+            HideShotCallout();
             if (_careerStatsText != null)
             {
                 _careerStatsText.text = VietnameseStrings.FormatCareer(profile);
@@ -307,6 +377,7 @@ namespace StrikeEleven.UI
             if (_titlePanel != null) _titlePanel.SetActive(false);
             if (_onlinePanel != null) _onlinePanel.SetActive(false);
             if (_guidePanel != null) _guidePanel.SetActive(false);
+            HideShotCallout();
             if (_gameplayHudRoot != null) _gameplayHudRoot.SetActive(true);
             PlayScreenFade();
         }

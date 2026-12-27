@@ -37,6 +37,9 @@ namespace StrikeEleven.Core
         [SerializeField] private AudioClip _victoryFanfareClip;
         [SerializeField] private TrophyCeremonyController _trophyCeremony;
         [SerializeField] private CinemachineCamera _broadcastCamera;
+        [SerializeField] private ParticleSystem _kickImpactBurst;
+        [SerializeField] private Transform _kickShockwaveRing;
+        [SerializeField] private Transform _passTargetRing;
         [SerializeField] private bool _startAtTitleMenu = true;
 
         public MatchState State { get; private set; } = MatchState.PreMatchCountdown;
@@ -69,8 +72,13 @@ namespace StrikeEleven.Core
         private float _baseBroadcastFov = 34f;
         private Coroutine _hitStopRoutine;
         private Coroutine _fovPunchRoutine;
+        private Coroutine _shockwaveRoutine;
+        private Material _shockwaveMat;
 
         public TrophyCeremonyController TrophyCeremony => _trophyCeremony;
+        public ParticleSystem KickImpactBurst => _kickImpactBurst;
+        public Transform KickShockwaveRing => _kickShockwaveRing;
+        public Transform PassTargetRing => _passTargetRing;
 
         public event Action<MatchState> OnStateChanged;
         public event Action<TeamSide> OnGoalScoredEvent;
@@ -126,6 +134,23 @@ namespace StrikeEleven.Core
             if (_broadcastCamera != null) _baseBroadcastFov = _broadcastCamera.Lens.FieldOfView;
         }
 
+        public void ConfigurePhase12(ParticleSystem kickImpactBurst, Transform kickShockwaveRing, Transform passTargetRing)
+        {
+            _kickImpactBurst = kickImpactBurst;
+            _kickShockwaveRing = kickShockwaveRing;
+            _passTargetRing = passTargetRing;
+            if (_kickShockwaveRing != null)
+            {
+                var r = _kickShockwaveRing.GetComponent<Renderer>();
+                _shockwaveMat = r != null ? (Application.isPlaying ? r.material : r.sharedMaterial) : null;
+                _kickShockwaveRing.gameObject.SetActive(false);
+            }
+            if (_passTargetRing != null)
+            {
+                _passTargetRing.gameObject.SetActive(false);
+            }
+        }
+
         public void SetScoreForTest(int homeScore, int awayScore)
         {
             HomeScore = Mathf.Max(0, homeScore);
@@ -165,6 +190,7 @@ namespace StrikeEleven.Core
             {
                 _ball.OnBallKicked += HandleBallKicked;
                 _ball.OnPostHit += HandlePostHit;
+                _ball.OnKnockOnTriggered += HandleKnockOnTriggered;
             }
             BallActions.OnAnyTackleExecuted += HandleTackleExecuted;
         }
@@ -175,6 +201,7 @@ namespace StrikeEleven.Core
             {
                 _ball.OnBallKicked -= HandleBallKicked;
                 _ball.OnPostHit -= HandlePostHit;
+                _ball.OnKnockOnTriggered -= HandleKnockOnTriggered;
             }
             BallActions.OnAnyTackleExecuted -= HandleTackleExecuted;
         }
@@ -429,21 +456,23 @@ namespace StrikeEleven.Core
             if (type == KickType.PowerDriveFD)
             {
                 PlayClip(_powerShotBoomClip, Mathf.Lerp(0.75f, 1f, power01), 0.94f, 1.04f);
-                PlayClip(_kickClip, 0.85f, 0.82f, 0.92f);
-                GenerateImpulse((_rules != null ? _rules.PowerDriveImpulse : 0.62f) * Mathf.Max(0.65f, power01));
-                TriggerHitStop(_rules != null ? _rules.PowerDriveHitStopSeconds : 0.065f);
-                TriggerFovPunch(-4.0f, 0.28f);
+                PlayClip(_kickClip, 0.90f, 0.80f, 0.90f);
+                GenerateImpulse((_rules != null ? Mathf.Max(0.78f, _rules.PowerDriveImpulse) : 0.78f) * Mathf.Max(0.72f, power01));
+                TriggerHitStop(_rules != null ? Mathf.Max(0.075f, _rules.PowerDriveHitStopSeconds) : 0.075f);
+                TriggerFovPunch(-5.5f, 0.34f);
                 return;
             }
 
             if (type == KickType.FinesseShot)
             {
-                PlayClip(_finesseWhooshClip, 0.72f, 0.95f, 1.06f);
+                PlayClip(_finesseWhooshClip, 0.82f, 0.95f, 1.08f);
+                TriggerFovPunch(-2.2f, 0.24f);
             }
-            PlayClip(_kickClip, Mathf.Lerp(0.45f, 1f, power01), 0.92f, 1.08f);
-            if ((type == KickType.PowerShot || type == KickType.FinesseShot || type == KickType.LowDrivenDD) && power01 >= 0.55f)
+            PlayClip(_kickClip, Mathf.Lerp(0.48f, 1f, power01), 0.92f, 1.08f);
+            if ((type == KickType.PowerShot || type == KickType.FinesseShot || type == KickType.LowDrivenDD) && power01 >= 0.50f)
             {
-                GenerateImpulse((_rules != null ? _rules.HeavyShotImpulse : 0.35f) * power01);
+                float imp = type == KickType.FinesseShot ? 0.40f : (_rules != null ? _rules.HeavyShotImpulse : 0.35f);
+                GenerateImpulse(imp * Mathf.Max(0.65f, power01));
                 TriggerHitStop(_rules != null ? _rules.HitStopSeconds : 0.045f);
             }
         }
@@ -540,6 +569,7 @@ namespace StrikeEleven.Core
 
                 case MatchState.KickOff:
                     _stateTimer -= dt;
+                    UpdatePassTargetIndicator(input);
                     if (_stateTimer <= 0f || (_ball != null && _ball.Velocity.sqrMagnitude > 0.5f))
                     {
                         SetState(MatchState.Playing, 0f);
@@ -551,6 +581,7 @@ namespace StrikeEleven.Core
                     TimeRemaining = Mathf.Max(0f, TimeRemaining - dt);
                     _hud?.UpdateScoreAndClock(HomeScore, AwayScore, TimeRemaining);
                     _hud?.UpdateActivePlayerHud(_homeTeam != null ? _homeTeam.ActivePlayer : null, input);
+                    UpdatePassTargetIndicator(input);
                     if (TimeRemaining <= 0f) FinishMatch();
                     break;
 
@@ -672,12 +703,20 @@ namespace StrikeEleven.Core
                 StopCoroutine(_fovPunchRoutine);
                 _fovPunchRoutine = null;
             }
+            if (_shockwaveRoutine != null)
+            {
+                StopCoroutine(_shockwaveRoutine);
+                _shockwaveRoutine = null;
+            }
+            if (_kickShockwaveRing != null) _kickShockwaveRing.gameObject.SetActive(false);
+            if (_passTargetRing != null) _passTargetRing.gameObject.SetActive(false);
             if (_broadcastCamera != null) _broadcastCamera.Lens.FieldOfView = _baseBroadcastFov;
             Time.timeScale = 1f;
         }
 
         private void HandleBallKicked(Vector3 pos, KickType type, float power01)
         {
+            bool isHomeKicker = _ball != null && _ball.LastKicker != null && _ball.LastKicker.TeamSide == TeamSide.Home;
             if (type == KickType.PowerShot || type == KickType.FinesseShot || type == KickType.PowerDriveFD || type == KickType.LowDrivenDD)
             {
                 if (_ball != null && _ball.LastKicker != null)
@@ -687,6 +726,132 @@ namespace StrikeEleven.Core
                 }
             }
             PlayKickPresentation(type, power01);
+            PlayKickVfx(pos, type, power01, isHomeKicker);
+        }
+
+        private void HandleKnockOnTriggered(PlayerAgent owner, Vector3 direction)
+        {
+            if (owner == null || _ball == null) return;
+            EmitKickBurst(_ball.Position, new Color(1f, 0.85f, 0.25f, 1f), direction, 12);
+            if (owner.TeamSide == TeamSide.Home)
+            {
+                _hud?.ShowShotCallout(VietnameseStrings.CalloutKnockOn, Palette.AccentGold, 0.85f);
+            }
+        }
+
+        private void PlayKickVfx(Vector3 pos, KickType type, float power01, bool showCallout)
+        {
+            Vector3 shotDir = _ball != null && _ball.Velocity.sqrMagnitude > 0.1f ? _ball.Velocity.normalized : Vector3.right;
+            switch (type)
+            {
+                case KickType.PowerDriveFD:
+                    EmitKickBurst(pos, new Color(1f, 0.42f, 0.12f, 1f), shotDir, 36);
+                    TriggerShockwave(pos, new Color(1f, 0.36f, 0.10f, 0.95f), 3.4f, 0.34f);
+                    if (showCallout) _hud?.ShowShotCallout(VietnameseStrings.CalloutPowerDrive, new Color(1f, 0.42f, 0.14f));
+                    break;
+                case KickType.FinesseShot:
+                    EmitKickBurst(pos, Palette.ActiveRing, shotDir, 28);
+                    TriggerShockwave(pos, new Color(0.16f, 0.94f, 1f, 0.92f), 2.6f, 0.30f);
+                    if (showCallout) _hud?.ShowShotCallout(VietnameseStrings.CalloutFinesse, Palette.ActiveRing);
+                    break;
+                case KickType.LowDrivenDD:
+                    EmitKickBurst(pos, Palette.AccentGold, shotDir, 24);
+                    TriggerShockwave(pos, new Color(1f, 0.84f, 0.24f, 0.92f), 2.4f, 0.28f);
+                    if (showCallout) _hud?.ShowShotCallout(VietnameseStrings.CalloutLowDriven, Palette.AccentGold);
+                    break;
+                case KickType.PowerShot:
+                    EmitKickBurst(pos, new Color(1f, 0.94f, 0.72f, 1f), shotDir, 20);
+                    if (power01 >= 0.50f) TriggerShockwave(pos, new Color(1f, 0.92f, 0.65f, 0.85f), 2.0f, 0.26f);
+                    break;
+                case KickType.LoftedThroughBall:
+                    EmitKickBurst(pos, Palette.ActiveRing, shotDir, 12);
+                    if (showCallout) _hud?.ShowShotCallout(VietnameseStrings.CalloutLoftThrough, Palette.ActiveRing, 0.9f);
+                    break;
+                default:
+                    EmitKickBurst(pos, Palette.ChalkWhite, shotDir, 8);
+                    break;
+            }
+        }
+
+        private void EmitKickBurst(Vector3 pos, Color color, Vector3 dir, int count)
+        {
+            if (_kickImpactBurst == null) return;
+            _kickImpactBurst.transform.position = pos;
+            if (dir.sqrMagnitude > 0.01f)
+            {
+                _kickImpactBurst.transform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
+            }
+            var main = _kickImpactBurst.main;
+            main.startColor = new ParticleSystem.MinMaxGradient(color, Palette.AccentGold);
+            _kickImpactBurst.Emit(count);
+        }
+
+        private void TriggerShockwave(Vector3 pos, Color color, float maxScale, float duration)
+        {
+            if (_kickShockwaveRing == null) return;
+            _kickShockwaveRing.position = new Vector3(pos.x, 0.045f, pos.z);
+            _kickShockwaveRing.localScale = new Vector3(0.4f, 0.4f, 1f);
+            if (_shockwaveMat == null && Application.isPlaying)
+            {
+                var r = _kickShockwaveRing.GetComponent<Renderer>();
+                _shockwaveMat = r != null ? r.material : null;
+            }
+            if (_shockwaveMat != null) _shockwaveMat.SetColor("_BaseColor", color);
+            _kickShockwaveRing.gameObject.SetActive(true);
+            if (!isActiveAndEnabled) return;
+            if (_shockwaveRoutine != null) StopCoroutine(_shockwaveRoutine);
+            _shockwaveRoutine = StartCoroutine(ShockwaveCoroutine(color, maxScale, duration));
+        }
+
+        private IEnumerator ShockwaveCoroutine(Color startColor, float maxScale, float duration)
+        {
+            float d = Mathf.Max(0.12f, duration);
+            float t = 0f;
+            while (t < 1f)
+            {
+                t += Time.unscaledDeltaTime / d;
+                float u = Mathf.Clamp01(t);
+                float ease = 1f - (1f - u) * (1f - u);
+                float s = Mathf.Lerp(0.4f, maxScale, ease);
+                _kickShockwaveRing.localScale = new Vector3(s, s, 1f);
+                if (_shockwaveMat != null)
+                {
+                    _shockwaveMat.SetColor("_BaseColor", new Color(startColor.r, startColor.g, startColor.b, startColor.a * (1f - u)));
+                }
+                yield return null;
+            }
+            _kickShockwaveRing.gameObject.SetActive(false);
+            _shockwaveRoutine = null;
+        }
+
+        private void UpdatePassTargetIndicator(PlayerInputBrain input)
+        {
+            if (_passTargetRing == null) return;
+            PlayerAgent active = _homeTeam != null ? _homeTeam.ActivePlayer : null;
+            if (active == null || input == null)
+            {
+                _passTargetRing.gameObject.SetActive(false);
+                return;
+            }
+            var action = input.ActiveChargeAction;
+            bool isChargingPass = action == PlayerInputBrain.ChargeAction.GroundPass
+                || action == PlayerInputBrain.ChargeAction.ThroughBall
+                || action == PlayerInputBrain.ChargeAction.LobPass
+                || action == PlayerInputBrain.ChargeAction.LoftedThroughBall;
+            if (!active.HasBall && !isChargingPass)
+            {
+                _passTargetRing.gameObject.SetActive(false);
+                return;
+            }
+            bool isThrough = action == PlayerInputBrain.ChargeAction.ThroughBall || action == PlayerInputBrain.ChargeAction.LoftedThroughBall;
+            PlayerAgent target = active.Actions.FindBestPassTarget(input.CurrentAimDirection, isThrough, !input.HasExplicitAim);
+            if (target == null)
+            {
+                _passTargetRing.gameObject.SetActive(false);
+                return;
+            }
+            _passTargetRing.position = new Vector3(target.transform.position.x, 0.032f, target.transform.position.z);
+            _passTargetRing.gameObject.SetActive(true);
         }
 
         private void HandlePostHit(Vector3 point, float intensity01)
