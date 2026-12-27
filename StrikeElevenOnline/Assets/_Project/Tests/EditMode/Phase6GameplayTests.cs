@@ -199,7 +199,7 @@ namespace StrikeEleven.Tests.EditMode
         }
 
         [Test]
-        public void ProceduralSfxFactory_GeneratesAll8ValidClips()
+        public void ProceduralSfxFactory_GeneratesAll9ValidClips()
         {
             AudioClip[] clips =
             {
@@ -210,7 +210,8 @@ namespace StrikeEleven.Tests.EditMode
                 ProceduralSfxFactory.CreatePostClangClip(),
                 ProceduralSfxFactory.CreateGoalCheerClip(),
                 ProceduralSfxFactory.CreateCountdownBeepClip(),
-                ProceduralSfxFactory.CreateCrowdAmbienceLoopClip()
+                ProceduralSfxFactory.CreateCrowdAmbienceLoopClip(),
+                ProceduralSfxFactory.CreateUiClickClip()
             };
 
             foreach (AudioClip clip in clips)
@@ -228,6 +229,38 @@ namespace StrikeEleven.Tests.EditMode
                 }
                 Assert.Greater(peak, 0.01f, $"Clip {clip.name} appears silent.");
             }
+        }
+
+        [Test]
+        public void GoalReplayRecorder_CircularRingBuffer_MaintainsChronologicalOrder()
+        {
+            var go = new GameObject("RingRecorder");
+            var rec = go.AddComponent<GoalReplayRecorder>();
+            _created.Add(go);
+
+            var dummyPos = new Vector3[2];
+            var dummyRot = new Quaternion[2];
+            for (int i = 0; i < 150; i++)
+            {
+                dummyPos[0] = new Vector3(i * 0.5f, 0f, 1f);
+                rec.RecordFrameDirect(new Vector3(i, 0.2f, 0f), Quaternion.identity, dummyPos, dummyRot);
+            }
+
+            Assert.AreEqual(GoalReplayRecorder.MaxFrames, rec.FrameCount);
+            Assert.AreEqual(150 - GoalReplayRecorder.MaxFrames, rec.GetFrame(0).BallPos.x, 0.01f);
+            Assert.AreEqual(149f, rec.GetFrame(rec.FrameCount - 1).BallPos.x, 0.01f);
+            Assert.AreEqual(2, rec.GetFrame(rec.FrameCount - 1).PlayerCount);
+        }
+
+        [Test]
+        public void AudioGainProfile_LegacyJsonWithoutVolumes_MigratesToFullVolume()
+        {
+            LocalCareerProfileData migrated = LocalCareerProfile.Deserialize("{\"MatchesPlayed\":2,\"Wins\":1}");
+            Assert.AreEqual(2, migrated.MatchesPlayed);
+            Assert.AreEqual(1, migrated.Wins);
+            Assert.AreEqual(1, migrated.SettingsVersion);
+            Assert.AreEqual(1f, migrated.SfxVolume, 0.0001f);
+            Assert.AreEqual(1f, migrated.CrowdVolume, 0.0001f);
         }
 
         [Test]

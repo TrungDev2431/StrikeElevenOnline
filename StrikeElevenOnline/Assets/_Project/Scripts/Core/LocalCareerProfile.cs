@@ -15,6 +15,9 @@ namespace StrikeEleven.Core
         public int GoalsAgainst;
         public bool AudioMuted;
         public bool UseWasdControls;
+        public int SettingsVersion = 1;
+        public float SfxVolume = 1f;
+        public float CrowdVolume = 1f;
     }
 
     public static class LocalCareerProfile
@@ -41,7 +44,16 @@ namespace StrikeEleven.Core
         public static LocalCareerProfileData Deserialize(string json)
         {
             if (string.IsNullOrWhiteSpace(json)) return new LocalCareerProfileData();
-            return JsonUtility.FromJson<LocalCareerProfileData>(json) ?? new LocalCareerProfileData();
+            LocalCareerProfileData data = JsonUtility.FromJson<LocalCareerProfileData>(json) ?? new LocalCareerProfileData();
+            if (data.SettingsVersion < 1)
+            {
+                data.SfxVolume = 1f;
+                data.CrowdVolume = 1f;
+                data.SettingsVersion = 1;
+            }
+            data.SfxVolume = Mathf.Clamp01(data.SfxVolume);
+            data.CrowdVolume = Mathf.Clamp01(data.CrowdVolume);
+            return data;
         }
 
         public static LocalCareerProfileData Load()

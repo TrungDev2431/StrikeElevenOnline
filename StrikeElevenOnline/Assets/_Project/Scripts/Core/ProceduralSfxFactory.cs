@@ -192,5 +192,28 @@ namespace StrikeEleven.Core
             clip.SetData(data, 0);
             return clip;
         }
+
+        public static AudioClip CreateUiClickClip()
+        {
+            float duration = 0.024f;
+            int samples = Mathf.CeilToInt(SampleRate * duration);
+            float[] data = new float[samples];
+            var rng = new System.Random(71);
+            float prev = 0f;
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)SampleRate;
+                float env = Mathf.Clamp01(t / 0.004f) * Mathf.Clamp01((duration - t) / 0.006f);
+                float raw = (float)rng.NextDouble() * 2f - 1f;
+                prev = prev * 0.45f + raw * 0.55f;
+                float click = Mathf.Sin(2f * Mathf.PI * 1450f * t) * 0.35f;
+                data[i] = (prev * 0.65f + click) * env * 0.55f;
+            }
+
+            AudioClip clip = AudioClip.Create("SFX_UiClick", samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
     }
 }

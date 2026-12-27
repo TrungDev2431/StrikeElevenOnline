@@ -9,6 +9,7 @@ namespace StrikeEleven.Core
     {
         public Vector3 BallPos;
         public Quaternion BallRot;
+        public int PlayerCount;
         public Vector3[] PlayerPos;
         public Quaternion[] PlayerRot;
     }
@@ -16,19 +17,39 @@ namespace StrikeEleven.Core
     public class GoalReplayRecorder : MonoBehaviour
     {
         public const int MaxFrames = 105; // ~3.5s @ 30Hz
+        public const int MaxTrackedPlayers = 10;
         public const float SampleInterval = 1f / 30f;
 
-        private readonly List<ReplayFrame> _ring = new List<ReplayFrame>(MaxFrames);
-        [SerializeField] private List<PlayerAgent> _trackedPlayers = new List<PlayerAgent>(10);
+        private readonly ReplayFrame[] _ring = new ReplayFrame[MaxFrames];
+        [SerializeField] private List<PlayerAgent> _trackedPlayers = new List<PlayerAgent>(MaxTrackedPlayers);
         [SerializeField] private BallPhysics _ball;
+        private int _writeIndex;
+        private int _frameCount;
         private float _sampleTimer;
-        private int _playbackIndex;
+        private int _playbackStartIndex;
         private float _playbackCursor;
         private bool _isRecording;
         private bool _isReplaying;
 
         public bool IsReplaying => _isReplaying;
-        public int FrameCount => _ring.Count;
+        public int FrameCount => _frameCount;
+
+        private void Awake()
+        {
+            EnsureRingAllocated();
+        }
+
+        private void EnsureRingAllocated()
+        {
+            for (int i = 0; i < MaxFrames; i++)
+            {
+                if (_ring[i].PlayerPos == null || _ring[i].PlayerPos.Length < MaxTrackedPlayers)
+                {
+                    _ring[i].PlayerPos = new Vector3[MaxTrackedPlayers];
+                    _ring[i].PlayerRot = new Quaternion[MaxTrackedPlayers];
+                }
+            }
+        }
 
         public void Configure(BallPhysics ball, TeamManager homeTeam, TeamManager awayTeam)
         {
@@ -36,13 +57,15 @@ namespace StrikeEleven.Core
             _trackedPlayers.Clear();
             if (homeTeam != null) _trackedPlayers.AddRange(homeTeam.Players);
             if (awayTeam != null) _trackedPlayers.AddRange(awayTeam.Players);
+            EnsureRingAllocated();
         }
 
         public void Clear()
         {
-            _ring.Clear();
+            _writeIndex = 0;
+            _frameCount = 0;
             _sampleTimer = 0f;
-            _playbackIndex = 0;
+            _playbackStartIndex = 0;
             _playbackCursor = 0f;
             _isReplaying = false;
         }
@@ -54,36 +77,43 @@ namespace StrikeEleven.Core
 
         public void RecordFrameDirect(Vector3 ballPos, Quaternion ballRot, Vector3[] playerPos, Quaternion[] playerRot)
         {
-            if (_ring.Count >= MaxFrames)
+            EnsureRingAllocated();
+            ref ReplayFrame slot = ref _ring[_writeIndex];
+            slot.BallPos = ballPos;
+            slot.BallRot = ballRot;
+
+            int srcLen = playerPos != null && playerRot != null ? Mathf.Min(playerPos.Length, playerRot.Length) : 0;
+            int count = Mathf.Min(srcLen, slot.PlayerPos.Length);
+            slot.PlayerCount = count;
+            for (int i = 0; i < count; i++)
             {
-                _ring.RemoveAt(0);
+                slot.PlayerPos[i] = playerPos[i];
+                slot.PlayerRot[i] = playerRot[i];
             }
 
-            _ring.Add(new ReplayFrame
-            {
-                BallPos = ballPos,
-                BallRot = ballRot,
-                PlayerPos = playerPos,
-                PlayerRot = playerRot
-            });
+            _writeIndex = (_writeIndex + 1) % MaxFrames;
+            if (_frameCount < MaxFrames) _frameCount++;
         }
 
         public ReplayFrame GetFrame(int index)
         {
-            return _ring[Mathf.Clamp(index, 0, _ring.Count - 1)];
+            if (_frameCount <= 0) return default;
+            int clamped = Mathf.Clamp(index, 0, _frameCount - 1);
+            int ringIdx = (_writeIndex - _frameCount + clamped + MaxFrames) % MaxFrames;
+            return _ring[ringIdx];
         }
 
         public void BeginReplay()
         {
-            if (_ring.Count < 8)
+            if (_frameCount < 8)
             {
                 _isReplaying = false;
                 return;
             }
             _isRecording = false;
             _isReplaying = true;
-            _playbackIndex = Mathf.Max(0, _ring.Count - 72); // ~2.4s gan nhat
-            _playbackCursor = _playbackIndex;
+            _playbackStartIndex = Mathf.Max(0, _frameCount - 72); // ~2.4s gan nhat
+            _playbackCursor = _playbackStartIndex;
 
             if (_ball != null && _ball.Body != null) _ball.Body.isKinematic = true;
         }
@@ -102,12 +132,12 @@ namespace StrikeEleven.Core
             {
                 _playbackCursor += Time.unscaledDeltaTime * 30f * 0.55f;
                 int idx = Mathf.FloorToInt(_playbackCursor);
-                if (idx >= _ring.Count)
+                if (idx >= _frameCount)
                 {
                     EndReplay();
                     return;
                 }
-                ApplyFrame(_ring[idx]);
+                ApplyFrame(GetFrame(idx));
                 return;
             }
 
@@ -116,16 +146,23 @@ namespace StrikeEleven.Core
             if (_sampleTimer < SampleInterval) return;
             _sampleTimer = 0f;
 
-            int count = _trackedPlayers.Count;
-            var pPos = new Vector3[count];
-            var pRot = new Quaternion[count];
+            EnsureRingAllocated();
+            ref ReplayFrame slot = ref _ring[_writeIndex];
+            slot.BallPos = _ball.transform.position;
+            slot.BallRot = _ball.transform.rotation;
+
+            int count = Mathf.Min(_trackedPlayers.Count, slot.PlayerPos.Length);
+            slot.PlayerCount = count;
             for (int i = 0; i < count; i++)
             {
-                if (_trackedPlayers[i] == null) continue;
-                pPos[i] = _trackedPlayers[i].transform.position;
-                pRot[i] = _trackedPlayers[i].transform.rotation;
+                PlayerAgent p = _trackedPlayers[i];
+                if (p == null) continue;
+                slot.PlayerPos[i] = p.transform.position;
+                slot.PlayerRot[i] = p.transform.rotation;
             }
-            RecordFrameDirect(_ball.transform.position, _ball.transform.rotation, pPos, pRot);
+
+            _writeIndex = (_writeIndex + 1) % MaxFrames;
+            if (_frameCount < MaxFrames) _frameCount++;
         }
 
         private void ApplyFrame(ReplayFrame frame)
@@ -135,7 +172,9 @@ namespace StrikeEleven.Core
                 _ball.transform.SetPositionAndRotation(frame.BallPos, frame.BallRot);
             }
 
-            int count = Mathf.Min(_trackedPlayers.Count, frame.PlayerPos.Length);
+            int count = Mathf.Min(_trackedPlayers.Count, frame.PlayerCount);
+            if (frame.PlayerPos == null || frame.PlayerRot == null) return;
+            count = Mathf.Min(count, Mathf.Min(frame.PlayerPos.Length, frame.PlayerRot.Length));
             for (int i = 0; i < count; i++)
             {
                 if (_trackedPlayers[i] != null)

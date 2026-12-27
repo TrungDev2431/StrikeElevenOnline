@@ -32,6 +32,7 @@ namespace StrikeEleven.Core
         [SerializeField] private AudioClip _goalCheerClip;
         [SerializeField] private AudioClip _countdownBeepClip;
         [SerializeField] private AudioClip _crowdLoopClip;
+        [SerializeField] private AudioClip _uiClickClip;
         [SerializeField] private bool _startAtTitleMenu = true;
 
         public MatchState State { get; private set; } = MatchState.PreMatchCountdown;
@@ -44,6 +45,9 @@ namespace StrikeEleven.Core
         public bool IsAtTitleMenu { get; private set; }
         public bool IsClientProxyMode { get; set; }
         public bool IsAudioMuted { get; private set; }
+        public float SfxVolume { get; private set; } = 1f;
+        public float CrowdVolume { get; private set; } = 1f;
+        public AudioSource CrowdSource => _crowdSource;
         public bool UseWasdControls => _homeTeam != null && _homeTeam.InputBrain != null && _homeTeam.InputBrain.UseWasdMovement;
         public BallPhysics Ball => _ball;
         public TeamManager HomeTeam => _homeTeam;
@@ -69,8 +73,11 @@ namespace StrikeEleven.Core
             if (_impulseSource == null) _impulseSource = GetComponent<CinemachineImpulseSource>();
             EnsureProceduralAudioFallback();
             CareerProfile = LocalCareerProfile.Load();
+            SfxVolume = Mathf.Clamp01(CareerProfile.SfxVolume);
+            CrowdVolume = Mathf.Clamp01(CareerProfile.CrowdVolume);
             ApplyMute(CareerProfile.AudioMuted, save: false);
             ApplyControlsScheme(CareerProfile.UseWasdControls, save: false);
+            _hud?.UpdateVolumeSliders(SfxVolume, CrowdVolume);
         }
 
         public void Configure(
@@ -114,6 +121,7 @@ namespace StrikeEleven.Core
                 if (_postClip == null) _postClip = ProceduralSfxFactory.CreatePostClangClip();
                 if (_goalCheerClip == null) _goalCheerClip = ProceduralSfxFactory.CreateGoalCheerClip();
                 if (_countdownBeepClip == null) _countdownBeepClip = ProceduralSfxFactory.CreateCountdownBeepClip();
+                if (_uiClickClip == null) _uiClickClip = ProceduralSfxFactory.CreateUiClickClip();
             }
 
             if (_crowdSource != null)
@@ -121,7 +129,7 @@ namespace StrikeEleven.Core
                 if (_crowdLoopClip == null) _crowdLoopClip = ProceduralSfxFactory.CreateCrowdAmbienceLoopClip();
                 _crowdSource.clip = _crowdLoopClip;
                 _crowdSource.loop = true;
-                _crowdSource.volume = IsAudioMuted ? 0f : 0.05f;
+                _crowdSource.volume = GetDesiredCrowdVolume();
                 if (!_crowdSource.isPlaying && Application.isPlaying) _crowdSource.Play();
             }
         }
@@ -249,8 +257,37 @@ namespace StrikeEleven.Core
         {
             IsPaused = paused;
             Time.timeScale = paused ? 0f : 1f;
+            if (_crowdSource != null) _crowdSource.volume = GetDesiredCrowdVolume();
             if (paused) _hud?.ShowPauseMenu();
             else _hud?.HidePauseMenu();
+        }
+
+        public void SetSfxVolume(float value)
+        {
+            SfxVolume = Mathf.Clamp01(value);
+            if (CareerProfile != null)
+            {
+                CareerProfile.SfxVolume = SfxVolume;
+                LocalCareerProfile.Save(CareerProfile);
+            }
+            _hud?.UpdateVolumeSliders(SfxVolume, CrowdVolume);
+        }
+
+        public void SetCrowdVolume(float value)
+        {
+            CrowdVolume = Mathf.Clamp01(value);
+            if (_crowdSource != null) _crowdSource.volume = GetDesiredCrowdVolume();
+            if (CareerProfile != null)
+            {
+                CareerProfile.CrowdVolume = CrowdVolume;
+                LocalCareerProfile.Save(CareerProfile);
+            }
+            _hud?.UpdateVolumeSliders(SfxVolume, CrowdVolume);
+        }
+
+        public void PlayUiClick()
+        {
+            PlayClip(_uiClickClip, 0.5f, 0.96f, 1.04f);
         }
 
         public void ToggleMute()
@@ -291,13 +328,15 @@ namespace StrikeEleven.Core
         private float GetDesiredCrowdVolume()
         {
             if (IsAudioMuted) return 0f;
-            return State switch
+            float baseVol = State switch
             {
                 MatchState.GoalCelebration => 0.34f,
                 MatchState.Playing => 0.12f,
                 MatchState.KickOff => 0.12f,
                 _ => 0.05f
             };
+            float duckMult = IsPaused ? 0.5f : 1f; // -6 dB pause ducking
+            return baseVol * CrowdVolume * duckMult;
         }
 
         public void ReportGoalScored(TeamSide scoringTeam)
@@ -344,9 +383,9 @@ namespace StrikeEleven.Core
         {
             if (type == KickType.FinesseShot)
             {
-                PlayClip(_finesseWhooshClip, 0.65f);
+                PlayClip(_finesseWhooshClip, 0.65f, 0.95f, 1.05f);
             }
-            PlayClip(_kickClip, Mathf.Lerp(0.45f, 1f, power01));
+            PlayClip(_kickClip, Mathf.Lerp(0.45f, 1f, power01), 0.92f, 1.08f);
             if ((type == KickType.PowerShot || type == KickType.FinesseShot) && power01 >= 0.55f)
             {
                 GenerateImpulse((_rules != null ? _rules.HeavyShotImpulse : 0.35f) * power01);
@@ -567,12 +606,11 @@ namespace StrikeEleven.Core
             _hitStopRoutine = null;
         }
 
-        private void PlayClip(AudioClip clip, float volume)
+        private void PlayClip(AudioClip clip, float volume, float pitchMin = 1f, float pitchMax = 1f)
         {
-            if (_sfxSource != null && clip != null)
-            {
-                _sfxSource.PlayOneShot(clip, Mathf.Clamp01(volume));
-            }
+            if (IsAudioMuted || _sfxSource == null || clip == null) return;
+            _sfxSource.pitch = pitchMin < pitchMax ? UnityEngine.Random.Range(pitchMin, pitchMax) : pitchMin;
+            _sfxSource.PlayOneShot(clip, Mathf.Clamp01(volume * SfxVolume));
         }
 
         private void EnforceGoalTriggerCollisionMatrix()

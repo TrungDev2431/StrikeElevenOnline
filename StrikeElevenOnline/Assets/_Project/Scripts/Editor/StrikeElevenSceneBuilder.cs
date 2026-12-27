@@ -272,7 +272,7 @@ namespace StrikeEleven.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
 
-            Debug.Log($"[StrikeEleven][Phase8] Built full Blender 3D + NGO 2.14.0 scene at {ScenePath} successfully.");
+            Debug.Log($"[StrikeEleven][Phase9] Built audited 5v5 Blender3D + NGO 2.14.0 scene at {ScenePath} successfully.");
         }
 
         private static void ConfigureFbxImportSettings(string fbxPath)
@@ -1224,21 +1224,29 @@ namespace StrikeEleven.Editor
 
             TMP_FontAsset font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
 
-            var topBar = CreatePanel(canvasGo.transform, "TopScoreboard", new Vector2(0.5f, 1f), new Vector2(0f, -52f), new Vector2(480f, 80f), Palette.HudPanel);
+            var gameplayHudRoot = new GameObject("GameplayHudRoot", typeof(RectTransform));
+            gameplayHudRoot.transform.SetParent(canvasGo.transform, false);
+            var ghrRt = gameplayHudRoot.GetComponent<RectTransform>();
+            ghrRt.anchorMin = Vector2.zero;
+            ghrRt.anchorMax = Vector2.one;
+            ghrRt.offsetMin = Vector2.zero;
+            ghrRt.offsetMax = Vector2.zero;
+
+            var topBar = CreatePanel(gameplayHudRoot.transform, "TopScoreboard", new Vector2(0.5f, 1f), new Vector2(0f, -52f), new Vector2(480f, 80f), Palette.HudPanel);
             var scoreTxt = CreateText(topBar.transform, "ScoreText", "BLUE  0 - 0  RED", 30, Palette.HudText, new Vector2(0f, 12f), new Vector2(440f, 40f), font);
             var clockTxt = CreateText(topBar.transform, "ClockText", "03:00", 22, Palette.AccentGold, new Vector2(0f, -20f), new Vector2(200f, 30f), font);
 
-            var stBg = CreatePanel(canvasGo.transform, "StaminaBarBg", new Vector2(0f, 0f), new Vector2(180f, 48f), new Vector2(280f, 24f), Palette.HudPanel);
+            var stBg = CreatePanel(gameplayHudRoot.transform, "StaminaBarBg", new Vector2(0f, 0f), new Vector2(180f, 48f), new Vector2(280f, 24f), Palette.HudPanel);
             var stFill = CreateFillBar(stBg.transform, "StaminaFill", fillSprite, Palette.ActiveRing);
-            var stLabel = CreateText(canvasGo.transform, "StaminaLabel", "STAMINA", 16, Palette.HudText, new Vector2(100f, 74f), new Vector2(120f, 22f), font);
+            var stLabel = CreateText(gameplayHudRoot.transform, "StaminaLabel", "STAMINA", 16, Palette.HudText, new Vector2(100f, 74f), new Vector2(120f, 22f), font);
             stLabel.rectTransform.anchorMin = Vector2.zero;
             stLabel.rectTransform.anchorMax = Vector2.zero;
 
-            var hintBg = CreatePanel(canvasGo.transform, "ControlsHint", new Vector2(1f, 0f), new Vector2(-280f, 48f), new Vector2(520f, 54f), Palette.HudPanel);
+            var hintBg = CreatePanel(gameplayHudRoot.transform, "ControlsHint", new Vector2(1f, 0f), new Vector2(-280f, 48f), new Vector2(520f, 54f), Palette.HudPanel);
             var hintText = CreateText(hintBg.transform, "HintText", "Arrows Move | E Sprint | C Jockey | Q Switch/Run | Q+W Loft | A Lob | S Pass | W Through | D Shoot | Z+D Finesse | ESC Pause", 12, Palette.HudText, Vector2.zero, new Vector2(500f, 46f), font);
 
             // Minimap Radar (bottom center)
-            var radarBg = CreatePanel(canvasGo.transform, "RadarPanel", new Vector2(0.5f, 0f), new Vector2(0f, 88f), new Vector2(240f, 150f), Palette.HudPanel);
+            var radarBg = CreatePanel(gameplayHudRoot.transform, "RadarPanel", new Vector2(0.5f, 0f), new Vector2(0f, 88f), new Vector2(240f, 150f), Palette.HudPanel);
             var radarPitch = CreatePanel(radarBg.transform, "RadarPitch", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(226f, 136f), Palette.TurfDark).GetComponent<RectTransform>();
             CreatePanel(radarPitch, "RadarMidLine", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(2f, 136f), Palette.ChalkWhite);
             var activeDot = CreatePanel(radarPitch, "ActiveHighlight", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(15f, 15f), Palette.ActiveRing).GetComponent<RectTransform>();
@@ -1254,15 +1262,15 @@ namespace StrikeEleven.Editor
             radarHud.Configure(radarPitch, ball, home, away, pitch, ballDot, homeDots, awayDots, activeDot);
             EditorUtility.SetDirty(radarHud);
 
-            var pwBg = CreatePanel(canvasGo.transform, "PowerBarBg", new Vector2(0.5f, 0f), new Vector2(0f, 182f), new Vector2(340f, 26f), Palette.HudPanel);
+            var pwBg = CreatePanel(gameplayHudRoot.transform, "PowerBarBg", new Vector2(0.5f, 0f), new Vector2(0f, 182f), new Vector2(340f, 26f), Palette.HudPanel);
             var pwFill = CreateFillBar(pwBg.transform, "PowerFill", fillSprite, Palette.PowerLow);
             pwBg.SetActive(false);
 
-            var overheadBg = CreatePanel(canvasGo.transform, "OverheadPowerBar", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(78f, 11f), Palette.HudPanel);
+            var overheadBg = CreatePanel(gameplayHudRoot.transform, "OverheadPowerBar", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(78f, 11f), Palette.HudPanel);
             var overheadFill = CreateFillBar(overheadBg.transform, "OverheadPowerFill", fillSprite, Palette.PowerLow);
             overheadBg.SetActive(false);
 
-            var finesse = CreateText(canvasGo.transform, "FinesseBadge", "FINESSE [Z]", 20, Palette.AccentGold, new Vector2(0f, -330f), new Vector2(240f, 32f), font);
+            var finesse = CreateText(gameplayHudRoot.transform, "FinesseBadge", "FINESSE [Z]", 20, Palette.AccentGold, new Vector2(0f, -330f), new Vector2(240f, 32f), font);
             finesse.gameObject.SetActive(false);
 
             var countdown = CreateText(canvasGo.transform, "CountdownText", "3", 88, Palette.AccentGold, Vector2.zero, new Vector2(520f, 130f), font);
@@ -1279,7 +1287,8 @@ namespace StrikeEleven.Editor
             var ftPanel = CreatePanel(canvasGo.transform, "FullTimePanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(620f, 360f), Palette.HudPanel);
             var ftScore = CreateText(ftPanel.transform, "FullTimeScore", "FULL TIME", 42, Palette.HudText, new Vector2(0f, 75f), new Vector2(560f, 110f), font);
             var ftStats = CreateText(ftPanel.transform, "FullTimeStats", "Shots: 0 - 0", 24, Palette.ActiveRing, new Vector2(0f, -8f), new Vector2(460f, 40f), font);
-            var rematchBtn = CreateButton(ftPanel.transform, "RematchButton", "REMATCH", new Vector2(0f, -95f), new Vector2(260f, 64f), Palette.HomePrimary, 28, font);
+            var rematchBtn = CreateButton(ftPanel.transform, "RematchButton", "REMATCH", new Vector2(-135f, -95f), new Vector2(230f, 60f), Palette.HomePrimary, 24, font);
+            var ftMainMenuBtn = CreateButton(ftPanel.transform, "FullTimeMainMenuButton", "MAIN MENU", new Vector2(135f, -95f), new Vector2(230f, 60f), Palette.AwayPrimary, 22, font);
             ftPanel.SetActive(false);
 
             // Title Menu Overlay
@@ -1302,15 +1311,31 @@ namespace StrikeEleven.Editor
             var backBtn = CreateButton(onlinePanel.transform, "OnlineBackButton", "BACK", new Vector2(0f, -168f), new Vector2(200f, 44f), Palette.HudBorder, 18, font);
             onlinePanel.SetActive(false);
 
-            // Pause Overlay
-            var pausePanel = CreatePanel(canvasGo.transform, "PausePanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(460f, 440f), Palette.HudPanel);
-            CreateText(pausePanel.transform, "PauseTitle", "PAUSED", 38, Palette.AccentGold, new Vector2(0f, 165f), new Vector2(380f, 54f), font);
-            var resumeBtn = CreateButton(pausePanel.transform, "ResumeButton", "RESUME", new Vector2(0f, 90f), new Vector2(280f, 52f), Palette.HomePrimary, 22, font);
-            var pauseRematchBtn = CreateButton(pausePanel.transform, "PauseRematchButton", "REMATCH", new Vector2(0f, 24f), new Vector2(280f, 52f), Palette.HudBorder, 22, font);
-            var pauseControlsBtn = CreateButton(pausePanel.transform, "PauseControlsButton", "CONTROLS: ARROWS", new Vector2(0f, -38f), new Vector2(280f, 48f), Palette.HudBorder, 19, font);
-            var pauseMuteBtn = CreateButton(pausePanel.transform, "PauseMuteButton", "SOUND: ON", new Vector2(0f, -98f), new Vector2(280f, 48f), Palette.HudBorder, 19, font);
-            var mainMenuBtn = CreateButton(pausePanel.transform, "MainMenuButton", "MAIN MENU", new Vector2(0f, -158f), new Vector2(280f, 48f), Palette.AwayPrimary, 19, font);
+            // Pause Overlay (with SFX & Crowd Volume Sliders)
+            var pausePanel = CreatePanel(canvasGo.transform, "PausePanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(480f, 540f), Palette.HudPanel);
+            CreateText(pausePanel.transform, "PauseTitle", "PAUSED", 38, Palette.AccentGold, new Vector2(0f, 220f), new Vector2(380f, 50f), font);
+            var resumeBtn = CreateButton(pausePanel.transform, "ResumeButton", "RESUME", new Vector2(0f, 152f), new Vector2(300f, 48f), Palette.HomePrimary, 22, font);
+            var pauseRematchBtn = CreateButton(pausePanel.transform, "PauseRematchButton", "REMATCH", new Vector2(0f, 94f), new Vector2(300f, 48f), Palette.HudBorder, 22, font);
+            var pauseControlsBtn = CreateButton(pausePanel.transform, "PauseControlsButton", "CONTROLS: ARROWS", new Vector2(0f, 38f), new Vector2(300f, 44f), Palette.HudBorder, 18, font);
+            var pauseMuteBtn = CreateButton(pausePanel.transform, "PauseMuteButton", "SOUND: ON", new Vector2(0f, -16f), new Vector2(300f, 44f), Palette.HudBorder, 18, font);
+            CreateText(pausePanel.transform, "SfxVolLabel", "SFX VOLUME", 15, Palette.HudText, new Vector2(0f, -62f), new Vector2(280f, 20f), font);
+            Slider sfxSlider = CreatePaletteSlider(pausePanel.transform, "PauseSfxSlider", new Vector2(0f, -88f), new Vector2(300f, 22f), fillSprite, Palette.ActiveRing);
+            CreateText(pausePanel.transform, "CrowdVolLabel", "CROWD VOLUME", 15, Palette.HudText, new Vector2(0f, -118f), new Vector2(280f, 20f), font);
+            Slider crowdSlider = CreatePaletteSlider(pausePanel.transform, "PauseCrowdSlider", new Vector2(0f, -144f), new Vector2(300f, 22f), fillSprite, Palette.AccentGold);
+            var mainMenuBtn = CreateButton(pausePanel.transform, "MainMenuButton", "MAIN MENU", new Vector2(0f, -205f), new Vector2(300f, 48f), Palette.AwayPrimary, 19, font);
             pausePanel.SetActive(false);
+
+            // Screen Fade Overlay (unscaled transition)
+            var fadeGo = CreatePanel(canvasGo.transform, "ScreenFadeOverlay", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, Palette.HudPanel);
+            var fadeRt = fadeGo.GetComponent<RectTransform>();
+            fadeRt.anchorMin = Vector2.zero;
+            fadeRt.anchorMax = Vector2.one;
+            fadeRt.offsetMin = Vector2.zero;
+            fadeRt.offsetMax = Vector2.zero;
+            var fadeGroup = fadeGo.AddComponent<CanvasGroup>();
+            fadeGroup.alpha = 0f;
+            fadeGroup.blocksRaycasts = false;
+            fadeGroup.interactable = false;
 
             hud.Wire(mm, scoreTxt, clockTxt, stFill, pwFill, pwBg, finesse, countdown, goalRoot, goalTxt, replayBadge, ftPanel, ftScore, ftStats, rematchBtn);
             hud.WireShell(
@@ -1327,7 +1352,67 @@ namespace StrikeEleven.Editor
                 titleControlsBtn.GetComponentInChildren<TextMeshProUGUI>(),
                 pauseControlsBtn,
                 pauseControlsBtn.GetComponentInChildren<TextMeshProUGUI>());
+            hud.WireAuditShell(gameplayHudRoot, ftMainMenuBtn, sfxSlider, crowdSlider, fadeGroup);
             return hud;
+        }
+
+        private static Slider CreatePaletteSlider(Transform parent, string name, Vector2 pos, Vector2 size, Sprite sprite, Color fillColor)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Slider));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            var bgImg = go.GetComponent<Image>();
+            bgImg.color = Palette.DarkHair;
+            bgImg.raycastTarget = true;
+
+            var fillArea = new GameObject("FillArea", typeof(RectTransform));
+            fillArea.transform.SetParent(go.transform, false);
+            var faRt = fillArea.GetComponent<RectTransform>();
+            faRt.anchorMin = Vector2.zero;
+            faRt.anchorMax = Vector2.one;
+            faRt.offsetMin = new Vector2(4f, 4f);
+            faRt.offsetMax = new Vector2(-4f, -4f);
+
+            var fillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+            fillGo.transform.SetParent(fillArea.transform, false);
+            var fillImg = fillGo.GetComponent<Image>();
+            fillImg.sprite = sprite;
+            fillImg.color = fillColor;
+            fillImg.raycastTarget = false;
+            var fRt = fillGo.GetComponent<RectTransform>();
+            fRt.anchorMin = Vector2.zero;
+            fRt.anchorMax = new Vector2(1f, 1f);
+            fRt.offsetMin = Vector2.zero;
+            fRt.offsetMax = Vector2.zero;
+
+            var handleArea = new GameObject("HandleSlideArea", typeof(RectTransform));
+            handleArea.transform.SetParent(go.transform, false);
+            var haRt = handleArea.GetComponent<RectTransform>();
+            haRt.anchorMin = Vector2.zero;
+            haRt.anchorMax = Vector2.one;
+            haRt.offsetMin = new Vector2(8f, 0f);
+            haRt.offsetMax = new Vector2(-8f, 0f);
+
+            var handleGo = new GameObject("Handle", typeof(RectTransform), typeof(Image));
+            handleGo.transform.SetParent(handleArea.transform, false);
+            var handleImg = handleGo.GetComponent<Image>();
+            handleImg.color = Palette.HudText;
+            handleImg.raycastTarget = true;
+            var hRt = handleGo.GetComponent<RectTransform>();
+            hRt.sizeDelta = new Vector2(16f, size.y + 6f);
+
+            var slider = go.GetComponent<Slider>();
+            slider.fillRect = fRt;
+            slider.handleRect = hRt;
+            slider.targetGraphic = handleImg;
+            slider.minValue = 0f;
+            slider.maxValue = 1f;
+            slider.value = 1f;
+            return slider;
         }
 
         private static GameObject CreatePanel(Transform parent, string name, Vector2 anchor, Vector2 anchoredPos, Vector2 size, Color color)
@@ -1339,13 +1424,16 @@ namespace StrikeEleven.Editor
             rt.anchorMax = anchor;
             rt.anchoredPosition = anchoredPos;
             rt.sizeDelta = size;
-            go.GetComponent<Image>().color = color;
+            var img = go.GetComponent<Image>();
+            img.color = color;
+            img.raycastTarget = false;
             return go;
         }
 
         private static Button CreateButton(Transform parent, string name, string label, Vector2 pos, Vector2 size, Color bgColor, int fontSize, TMP_FontAsset font)
         {
             var go = CreatePanel(parent, name, new Vector2(0.5f, 0.5f), pos, size, bgColor);
+            go.GetComponent<Image>().raycastTarget = true;
             var btn = go.AddComponent<Button>();
             CreateText(go.transform, "Label", label, fontSize, Palette.HudText, Vector2.zero, size - new Vector2(12f, 6f), font);
             return btn;
@@ -1354,6 +1442,7 @@ namespace StrikeEleven.Editor
         private static TMP_InputField CreateInputField(Transform parent, string name, string defaultText, Vector2 pos, Vector2 size, TMP_FontAsset font)
         {
             var go = CreatePanel(parent, name, new Vector2(0.5f, 0.5f), pos, size, Palette.DarkHair);
+            go.GetComponent<Image>().raycastTarget = true;
             var textArea = new GameObject("TextArea", typeof(RectTransform));
             textArea.transform.SetParent(go.transform, false);
             var taRt = textArea.GetComponent<RectTransform>();
@@ -1390,6 +1479,7 @@ namespace StrikeEleven.Editor
             img.fillMethod = Image.FillMethod.Horizontal;
             img.fillAmount = 1f;
             img.color = color;
+            img.raycastTarget = false;
             return img;
         }
 
@@ -1407,6 +1497,7 @@ namespace StrikeEleven.Editor
             tmp.color = color;
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.fontStyle = FontStyles.Bold;
+            tmp.raycastTarget = false;
             return tmp;
         }
 

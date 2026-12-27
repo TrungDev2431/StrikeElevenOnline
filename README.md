@@ -31,6 +31,7 @@ Vertical Slice game bóng đá 3D góc nhìn Broadcast **5v5** lấy cảm hứn
    - `feat/phase-6b-online-ngo` — NGO `2.14.0` Listen Server 1v1 + `NETWORKING.md`
    - `feat/phase-7-final-polish` — 8 procedural SFX + crowd loop, Overhead Power Bar, `ARROWS ↔ WASD` toggle, Prefabs, `runInBackground = true`, đồng bộ tài liệu (`22/22` EditMode, `9/9` PlayMode, `0 Errors/0 Warnings`)
    - `feat/phase-8-blender-3d-assets` — 5 model `.fbx` Blender 5.3.1 (bóng 32 múi, khung thành + lưới cong, cầu thủ 6 khớp, khán đài có mái che, cột đèn pha LED) + `StrikeEleven_Assets.blend` (`22/22` EditMode, `10/10` PlayMode, `0 Errors/0 Warnings`, `103.3 MB`)
+   - `feat/phase-9-senior-eng-audit` — Dọn rác starter template URP, Zero-GC hot loops, Audio Floor (9 SFX + sliders `SFX`/`Crowd` + `-6 dB` pause ducking + migration JSON), Clean Game Shell (`GameplayHudRoot`, `ScreenFadeOverlay`, `FullTimeMainMenuButton`, `raycastTarget = false`), nâng cấp `ci_unity_guard.py` (`24/24` EditMode, `11/11` PlayMode, `0 Errors/0 Warnings`, `103.3 MB`)
 3. Chạy kiểm tra nhanh trước khi push:
    ```powershell
    python scripts/ci_unity_guard.py

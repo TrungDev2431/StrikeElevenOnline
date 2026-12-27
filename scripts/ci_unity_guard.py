@@ -280,6 +280,51 @@ def check_unity_manifest_and_scripts(project_root: Path, errors: list[str], note
     notes.append(f"Unity 6 C# hygiene OK: {len(cs_files)} script(s) scanned")
 
 
+def check_senior_architecture(project_root: Path, errors: list[str], notes: list[str]) -> None:
+    forbidden_template_paths = [
+        "Assets/TutorialInfo",
+        "Assets/Scenes/SampleScene.unity",
+        "Assets/Readme.asset",
+    ]
+    for rel in forbidden_template_paths:
+        if (project_root / rel).exists():
+            errors.append(f"Unused starter template artifact still present: {project_root.name}/{rel}")
+
+    required_asmdefs = [
+        "Assets/_Project/Scripts/StrikeEleven.Runtime.asmdef",
+        "Assets/_Project/Scripts/Editor/StrikeEleven.Editor.asmdef",
+        "Assets/_Project/Tests/EditMode/StrikeEleven.Tests.EditMode.asmdef",
+        "Assets/_Project/Tests/PlayMode/StrikeEleven.Tests.PlayMode.asmdef",
+    ]
+    for rel in required_asmdefs:
+        path = project_root / rel
+        if not path.is_file():
+            errors.append(f"Missing required asmdef: {project_root.name}/{rel}")
+            continue
+        try:
+            json.loads(path.read_text(encoding="utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"Invalid asmdef JSON {rel}: {exc}")
+
+    required_models = [
+        "SoccerBall_32Panel.fbx",
+        "GoalFrame_3D.fbx",
+        "StylizedPlayer_3D.fbx",
+        "StadiumStand_Canopy.fbx",
+        "FloodlightTower_3D.fbx",
+    ]
+    for fname in required_models:
+        if not (project_root / "Assets/_Project/Models" / fname).is_file():
+            errors.append(f"Missing Blender FBX model: Assets/_Project/Models/{fname}")
+
+    required_prefabs = ["Ball.prefab", "Player_Home.prefab", "Player_Away.prefab"]
+    for fname in required_prefabs:
+        if not (project_root / "Assets/_Project/Prefabs" / fname).is_file():
+            errors.append(f"Missing reusable prefab: Assets/_Project/Prefabs/{fname}")
+
+    notes.append("Senior architecture OK: clean Assets/, 4 asmdefs, 5 FBX models, 3 prefabs")
+
+
 def write_step_summary(errors: list[str], notes: list[str]) -> None:
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if not summary_path:
@@ -310,6 +355,7 @@ def main() -> int:
         notes.append(f"Detected Unity project at: {unity_root.relative_to(REPO_ROOT).as_posix() or '.'}")
         check_unity_meta_integrity(unity_root, errors, notes)
         check_unity_manifest_and_scripts(unity_root, errors, notes)
+        check_senior_architecture(unity_root, errors, notes)
 
     for note in notes:
         print(f"[OK] {note}")

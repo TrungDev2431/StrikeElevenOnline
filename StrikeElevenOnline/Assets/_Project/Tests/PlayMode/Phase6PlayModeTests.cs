@@ -48,7 +48,7 @@ namespace StrikeEleven.Tests.PlayMode
 
             Assert.IsNotNull(Object.FindFirstObjectByType<CrowdCelebrator>(), "Missing CrowdCelebrator.");
             Assert.IsNotNull(Object.FindFirstObjectByType<GoalReplayRecorder>(), "Missing GoalReplayRecorder.");
-            Assert.IsNotNull(Object.FindFirstObjectByType<MatchRadarHUD>(), "Missing MatchRadarHUD.");
+            Assert.IsNotNull(Object.FindFirstObjectByType<MatchRadarHUD>(FindObjectsInactive.Include), "Missing MatchRadarHUD.");
 
             ArticulatedPlayerAnimator[] animators = Object.FindObjectsByType<ArticulatedPlayerAnimator>(FindObjectsSortMode.None);
             Assert.AreEqual(10, animators.Length, "Expected 10 articulated players.");
@@ -157,17 +157,13 @@ namespace StrikeEleven.Tests.PlayMode
             AudioSource[] sources = mm.GetComponentsInChildren<AudioSource>(includeInactive: true);
             Assert.GreaterOrEqual(sources.Length, 2, "Expected SFX AudioSource + looping Crowd AudioSource.");
 
-            GameObject overhead = GameObject.Find("OverheadPowerBar");
-            if (overhead == null)
-            {
-                Canvas canvas = Object.FindFirstObjectByType<Canvas>();
-                Assert.IsNotNull(canvas);
-                Transform t = canvas.transform.Find("OverheadPowerBar");
-                Assert.IsNotNull(t, "Missing OverheadPowerBar under MatchHUD_Canvas.");
-                overhead = t.gameObject;
-            }
-            Assert.IsNotNull(overhead);
-            Assert.IsNotNull(GameObject.Find("ControlsHint"), "Missing ControlsHint HUD panel.");
+            MatchHUD hud = Object.FindFirstObjectByType<MatchHUD>();
+            Assert.IsNotNull(hud);
+            Transform hudRoot = hud.GameplayHudRoot != null ? hud.GameplayHudRoot.transform : hud.transform;
+
+            Transform overheadT = hudRoot.Find("OverheadPowerBar");
+            Assert.IsNotNull(overheadT, "Missing OverheadPowerBar under GameplayHudRoot.");
+            Assert.IsNotNull(hudRoot.Find("ControlsHint"), "Missing ControlsHint under GameplayHudRoot.");
 
             bool initialScheme = mm.UseWasdControls;
             mm.ToggleControlsScheme();
@@ -225,6 +221,52 @@ namespace StrikeEleven.Tests.PlayMode
                     }
                 }
             }
+        }
+
+        [UnityTest]
+        public IEnumerator SeniorEngineeringAudit_CleanShellGainLayerPauseDuckingAndZeroRaycastWaste()
+        {
+            yield return LoadMatchScene();
+
+            MatchManager mm = Object.FindFirstObjectByType<MatchManager>();
+            MatchHUD hud = Object.FindFirstObjectByType<MatchHUD>();
+            Assert.IsNotNull(mm);
+            Assert.IsNotNull(hud);
+
+            Assert.IsNotNull(hud.GameplayHudRoot, "Missing GameplayHudRoot.");
+            Assert.IsFalse(hud.GameplayHudRoot.activeSelf, "Gameplay HUD should stay hidden while at Title Menu.");
+            Assert.IsNotNull(hud.FullTimeMainMenuButton, "Missing FullTimeMainMenuButton.");
+
+            mm.StartNewMatch();
+            yield return null;
+            Assert.IsTrue(hud.GameplayHudRoot.activeSelf, "Gameplay HUD should appear once match starts.");
+
+            mm.SetSfxVolume(0.75f);
+            mm.SetCrowdVolume(0.6f);
+            Assert.AreEqual(0.75f, mm.SfxVolume, 0.001f);
+            Assert.AreEqual(0.6f, mm.CrowdVolume, 0.001f);
+
+            mm.ForcePlayingForImmediatePlay();
+            yield return null;
+            mm.SetPaused(false);
+            mm.SetCrowdVolume(1f);
+            float unpausedVol = mm.CrowdSource != null ? mm.CrowdSource.volume : 0f;
+            Assert.Greater(unpausedVol, 0.01f, "Expected live CrowdSource volume during match.");
+
+            mm.SetPaused(true);
+            float pausedVol = mm.CrowdSource != null ? mm.CrowdSource.volume : 0f;
+            Assert.LessOrEqual(pausedVol, unpausedVol * 0.55f, "Expected -6 dB pause ducking on CrowdSource.");
+
+            mm.SetPaused(false);
+            mm.SetSfxVolume(1f);
+            mm.SetCrowdVolume(1f);
+
+            TMPro.TextMeshProUGUI scoreLabel = GameObject.Find("ScoreText")?.GetComponent<TMPro.TextMeshProUGUI>();
+            TMPro.TextMeshProUGUI clockLabel = GameObject.Find("ClockText")?.GetComponent<TMPro.TextMeshProUGUI>();
+            Assert.IsNotNull(scoreLabel);
+            Assert.IsNotNull(clockLabel);
+            Assert.IsFalse(scoreLabel.raycastTarget, "ScoreText should have raycastTarget disabled.");
+            Assert.IsFalse(clockLabel.raycastTarget, "ClockText should have raycastTarget disabled.");
         }
     }
 }

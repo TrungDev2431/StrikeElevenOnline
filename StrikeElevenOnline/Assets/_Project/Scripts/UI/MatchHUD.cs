@@ -63,10 +63,25 @@ namespace StrikeEleven.UI
         [SerializeField] private Button _pauseControlsButton;
         [SerializeField] private TextMeshProUGUI _pauseControlsLabel;
 
+        [Header("Audit Shell & Transitions")]
+        [SerializeField] private GameObject _gameplayHudRoot;
+        [SerializeField] private Button _fullTimeMainMenuButton;
+        [SerializeField] private Slider _pauseSfxSlider;
+        [SerializeField] private Slider _pauseCrowdSlider;
+        [SerializeField] private CanvasGroup _screenFadeGroup;
+
         [SerializeField] private MatchManager _matchManager;
         private Canvas _parentCanvas;
         private RectTransform _canvasRect;
+        private Camera _mainCam;
         private Coroutine _goalAnimRoutine;
+        private Coroutine _fadeRoutine;
+        private int _lastHomeScore = -1;
+        private int _lastAwayScore = -1;
+        private int _lastClockSec = -1;
+
+        public GameObject GameplayHudRoot => _gameplayHudRoot;
+        public Button FullTimeMainMenuButton => _fullTimeMainMenuButton;
 
         public GameObject TitlePanel => _titlePanel;
         public GameObject PausePanel => _pausePanel;
@@ -170,6 +185,20 @@ namespace StrikeEleven.UI
             _pauseControlsLabel = pauseControlsLabel;
         }
 
+        public void WireAuditShell(
+            GameObject gameplayHudRoot,
+            Button fullTimeMainMenuButton,
+            Slider pauseSfxSlider,
+            Slider pauseCrowdSlider,
+            CanvasGroup screenFadeGroup)
+        {
+            _gameplayHudRoot = gameplayHudRoot;
+            _fullTimeMainMenuButton = fullTimeMainMenuButton;
+            _pauseSfxSlider = pauseSfxSlider;
+            _pauseCrowdSlider = pauseCrowdSlider;
+            _screenFadeGroup = screenFadeGroup;
+        }
+
         private void Awake()
         {
             if (_matchManager == null) _matchManager = FindFirstObjectByType<MatchManager>();
@@ -177,6 +206,7 @@ namespace StrikeEleven.UI
             _canvasRect = _parentCanvas != null ? _parentCanvas.transform as RectTransform : null;
 
             BindButton(_rematchButton, () => _matchManager?.Rematch());
+            BindButton(_fullTimeMainMenuButton, () => _matchManager?.OpenMainMenu());
             BindButton(_playVsAiButton, () => _matchManager?.StartNewMatch());
             BindButton(_openOnlineButton, ShowOnlinePanel);
             BindButton(_onlineBackButton, HideOnlinePanel);
@@ -188,29 +218,76 @@ namespace StrikeEleven.UI
             BindButton(_mainMenuButton, () => _matchManager?.OpenMainMenu());
             BindButton(_pauseMuteButton, () => _matchManager?.ToggleMute());
             BindButton(_pauseControlsButton, () => _matchManager?.ToggleControlsScheme());
+
+            if (_pauseSfxSlider != null)
+            {
+                _pauseSfxSlider.onValueChanged.RemoveAllListeners();
+                _pauseSfxSlider.onValueChanged.AddListener(v => _matchManager?.SetSfxVolume(v));
+            }
+            if (_pauseCrowdSlider != null)
+            {
+                _pauseCrowdSlider.onValueChanged.RemoveAllListeners();
+                _pauseCrowdSlider.onValueChanged.AddListener(v => _matchManager?.SetCrowdVolume(v));
+            }
         }
 
-        private static void BindButton(Button btn, UnityEngine.Events.UnityAction action)
+        private void BindButton(Button btn, UnityEngine.Events.UnityAction action)
         {
             if (btn == null) return;
             btn.onClick.RemoveAllListeners();
-            btn.onClick.AddListener(action);
+            btn.onClick.AddListener(() =>
+            {
+                _matchManager?.PlayUiClick();
+                action?.Invoke();
+            });
         }
 
         public void ShowTitleMenu(LocalCareerProfileData profile)
         {
+            if (_gameplayHudRoot != null) _gameplayHudRoot.SetActive(false);
             if (_titlePanel != null) _titlePanel.SetActive(true);
             if (_onlinePanel != null) _onlinePanel.SetActive(false);
             if (_careerStatsText != null && profile != null)
             {
                 _careerStatsText.text = $"Career: {profile.Wins}W - {profile.Draws}D - {profile.Losses}L  |  Goals: {profile.GoalsFor}:{profile.GoalsAgainst}";
             }
+            PlayScreenFade();
         }
 
         public void HideTitleMenu()
         {
             if (_titlePanel != null) _titlePanel.SetActive(false);
             if (_onlinePanel != null) _onlinePanel.SetActive(false);
+            if (_gameplayHudRoot != null) _gameplayHudRoot.SetActive(true);
+            PlayScreenFade();
+        }
+
+        public void UpdateVolumeSliders(float sfx, float crowd)
+        {
+            if (_pauseSfxSlider != null) _pauseSfxSlider.SetValueWithoutNotify(Mathf.Clamp01(sfx));
+            if (_pauseCrowdSlider != null) _pauseCrowdSlider.SetValueWithoutNotify(Mathf.Clamp01(crowd));
+        }
+
+        public void PlayScreenFade(float duration = 0.24f)
+        {
+            if (_screenFadeGroup == null || !isActiveAndEnabled) return;
+            if (_fadeRoutine != null) StopCoroutine(_fadeRoutine);
+            _fadeRoutine = StartCoroutine(ScreenFadeCoroutine(duration));
+        }
+
+        private IEnumerator ScreenFadeCoroutine(float duration)
+        {
+            float d = Mathf.Max(0.05f, duration);
+            float t = 0f;
+            _screenFadeGroup.alpha = 0.55f;
+            while (t < 1f)
+            {
+                t += Time.unscaledDeltaTime / d;
+                _screenFadeGroup.alpha = Mathf.Lerp(0.55f, 0f, Mathf.Clamp01(t));
+                yield return null;
+            }
+            _screenFadeGroup.alpha = 0f;
+            _fadeRoutine = null;
         }
 
         public void ShowOnlinePanel()
@@ -270,11 +347,20 @@ namespace StrikeEleven.UI
 
         public void UpdateScoreAndClock(int homeScore, int awayScore, float timeRemaining)
         {
-            if (_scoreText != null) _scoreText.text = $"BLUE  {homeScore} - {awayScore}  RED";
+            if (_scoreText != null && (homeScore != _lastHomeScore || awayScore != _lastAwayScore))
+            {
+                _lastHomeScore = homeScore;
+                _lastAwayScore = awayScore;
+                _scoreText.text = $"BLUE  {homeScore} - {awayScore}  RED";
+            }
             if (_clockText != null)
             {
                 int sec = Mathf.CeilToInt(Mathf.Max(0f, timeRemaining));
-                _clockText.text = $"{sec / 60:00}:{sec % 60:00}";
+                if (sec != _lastClockSec)
+                {
+                    _lastClockSec = sec;
+                    _clockText.text = $"{sec / 60:00}:{sec % 60:00}";
+                }
             }
         }
 
@@ -321,7 +407,8 @@ namespace StrikeEleven.UI
         private void UpdateOverheadPowerBar(Transform playerTransform, bool charging, float charge01)
         {
             if (_overheadPowerRoot == null) return;
-            Camera cam = Camera.main;
+            if (_mainCam == null) _mainCam = Camera.main;
+            Camera cam = _mainCam;
             if (!charging || playerTransform == null || cam == null || _canvasRect == null)
             {
                 _overheadPowerRoot.gameObject.SetActive(false);

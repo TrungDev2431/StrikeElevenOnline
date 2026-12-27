@@ -19,6 +19,7 @@ namespace StrikeEleven.Core
         [SerializeField] private PlayerStatsSO _stats;
         [SerializeField] private PlayerInputBrain _inputBrain;
         private IPlayerBrain _customHumanBrain;
+        private readonly List<PlayerAgent> _defenseCandidates = new List<PlayerAgent>(4);
 
         public TeamSide Side => _side;
         public bool IsHumanTeam => _isHumanTeam;
@@ -248,24 +249,34 @@ namespace StrikeEleven.Core
 
             if (teamHasBall) return;
 
-            var candidates = new List<PlayerAgent>(4);
+            _defenseCandidates.Clear();
             for (int i = 0; i < _players.Count; i++)
             {
                 PlayerAgent p = _players[i];
                 if (p == null || p.Role == PlayerRole.Goalkeeper || p.IsHumanControlled) continue;
-                candidates.Add(p);
+                _defenseCandidates.Add(p);
             }
 
             Vector3 ballPos = _ball.Position;
-            candidates.Sort((a, b) =>
-                Vector3.Distance(a.transform.position, ballPos)
-                    .CompareTo(Vector3.Distance(b.transform.position, ballPos)));
-
-            for (int i = 0; i < candidates.Count; i++)
+            // Zero-GC insertion sort by squared distance to ball
+            for (int i = 1; i < _defenseCandidates.Count; i++)
             {
-                if (i == 0) candidates[i].DefensiveRole = DefensiveAssignment.PrimaryPresser;
-                else if (i == 1) candidates[i].DefensiveRole = DefensiveAssignment.SecondaryCover;
-                else candidates[i].DefensiveRole = DefensiveAssignment.ZonalMarker;
+                PlayerAgent key = _defenseCandidates[i];
+                float keyDist = (_defenseCandidates[i].transform.position - ballPos).sqrMagnitude;
+                int j = i - 1;
+                while (j >= 0 && (_defenseCandidates[j].transform.position - ballPos).sqrMagnitude > keyDist)
+                {
+                    _defenseCandidates[j + 1] = _defenseCandidates[j];
+                    j--;
+                }
+                _defenseCandidates[j + 1] = key;
+            }
+
+            for (int i = 0; i < _defenseCandidates.Count; i++)
+            {
+                if (i == 0) _defenseCandidates[i].DefensiveRole = DefensiveAssignment.PrimaryPresser;
+                else if (i == 1) _defenseCandidates[i].DefensiveRole = DefensiveAssignment.SecondaryCover;
+                else _defenseCandidates[i].DefensiveRole = DefensiveAssignment.ZonalMarker;
             }
         }
 

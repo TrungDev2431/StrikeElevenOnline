@@ -15,7 +15,8 @@
 - [x] **Giai đoạn 6A (Post-MVP — Đồ họa & Gameplay)** — Sân vận động 4 phía + khán giả ăn mừng + đèn pha/LED, cầu thủ 10 khớp procedural animation, texture bóng/lưới PNG, `A` Lob/`Q+W` Loft/`C` Jockey/`ESC` Pause/`Space` Skip Replay, Minimap Radar, Instant Goal Replay, Local Career JSON, Title/Online/Pause shell, `18/18` EditMode, `5/5` PlayMode (`feat/phase-6a-stadium-gameplay`, commit `37b438e`)
 - [x] **Giai đoạn 6B (Post-MVP — Online 1v1 NGO)** — Tích hợp `com.unity.netcode.gameobjects@2.14.0` (`com.unity.transport@2.6.0`), `NetworkPlayerInput`, `NetworkInputBrain`, `NetworkMatchBridge`, `OnlineSessionController`, `NETWORKING.md`, `20/20` EditMode, `8/8` PlayMode, build Windows x64 `StrikeElevenOnline.exe` (`0 Errors`, `0 Warnings`, `103.1 MB`), `CI Guard PASSED` (`feat/phase-6b-online-ngo`, commit `9e44cc7`)
 - [x] **Giai đoạn 7 (Audit & Hoàn thiện)** — Rà soát toàn bộ guide: đủ 8 âm thanh procedural (`Whistle`, `Kick`, `FinesseWhoosh`, `TackleSlide`, `PostClang`, `GoalCheer`, `CountdownBeep`, `CrowdAmbience` loop), `OverheadPowerBar`, chuyển đổi phím `ARROWS ↔ WASD` lưu profile, đồng bộ Camera/Radar/HUD cho Client 1v1, `runInBackground = true` (`1280×720` Windowed), 3 Prefab tái sử dụng (`Ball.prefab`, `Player_Home.prefab`, `Player_Away.prefab`), `22/22` EditMode, `9/9` PlayMode, build Windows x64 (`0 Errors`, `0 Warnings`, `103.1 MB`), `CI Guard PASSED` (`feat/phase-7-final-polish`, commit `3a352da`)
-- [x] **Giai đoạn 8 (Blender 5.3.1 3D Assets)** — Tự dựng & kiểm duyệt hình ảnh 5 model `.fbx` trên Blender 5.3.1 (`SoccerBall_32Panel`, `GoalFrame_3D`, `StylizedPlayer_3D`, `StadiumStand_Canopy`, `FloodlightTower_3D`) + file gốc `BlenderSource/StrikeEleven_Assets.blend`, thay thế toàn bộ vào `Match5v5.unity` & Prefab, `22/22` EditMode, `10/10` PlayMode, build Windows x64 (`0 Errors`, `0 Warnings`, `103.3 MB`), `CI Guard PASSED` (`feat/phase-8-blender-3d-assets`)
+- [x] **Giai đoạn 8 (Blender 5.3.1 3D Assets)** — Tự dựng & kiểm duyệt hình ảnh 5 model `.fbx` trên Blender 5.3.1 (`SoccerBall_32Panel`, `GoalFrame_3D`, `StylizedPlayer_3D`, `StadiumStand_Canopy`, `FloodlightTower_3D`) + file gốc `BlenderSource/StrikeEleven_Assets.blend`, thay thế toàn bộ vào `Match5v5.unity` & Prefab, `22/22` EditMode, `10/10` PlayMode, build Windows x64 (`0 Errors`, `0 Warnings`, `103.3 MB`), `CI Guard PASSED` (`feat/phase-8-blender-3d-assets`, commit `f88a2dd`)
+- [x] **Giai đoạn 9 (Senior Game Engineering Audit & Optimization)** — Dọn rác starter template URP (`TutorialInfo`, `SampleScene`, `Readme.asset`), Zero-GC hot loops (`TeamManager`, `GoalReplayRecorder`, `MatchHUD`), Audio Floor 9 clip + `SFX`/`Crowd` sliders + `-6 dB` pause ducking + migration JSON, Clean Game Shell (`GameplayHudRoot`, `ScreenFadeOverlay`, `FullTimeMainMenuButton`, `raycastTarget = false`), nâng cấp `ci_unity_guard.py`, `24/24` EditMode, `11/11` PlayMode, build Windows x64 (`0 Errors`, `0 Warnings`, `103.3 MB`), `CI Guard PASSED` (`feat/phase-9-senior-eng-audit`)
 
 ---
 
@@ -29,6 +30,7 @@
 6. [Chương 6 — Nâng chất Game Feel, Hình ảnh & Âm thanh (Chuẩn `craft-game-floors`)](#chương-6--nâng-chất-game-feel-hình-ảnh--âm-thanh-chuẩn-craft-game-floors)
 7. [Chương 7 — Kiểm thử Tự động, Visual Scorecard & Troubleshooting (Giai đoạn 5)](#chương-7--kiểm-thử-tự-động-visual-scorecard--troubleshooting-giai-đoạn-5)
 8. [Chương 8 — Lộ trình Mở rộng Sau MVP (Giai đoạn 6)](#chương-8--lộ-trình-mở-rộng-sau-mvp-giai-đoạn-6)
+9. [Chương 9 — Kiểm toán Kiến trúc Chuẩn Kỹ sư Game (Senior Engineering Audit)](#chương-9--kiểm-toán-kiến-trúc-chuẩn-kỹ-sư-game-senior-engineering-audit)
 
 ---
 
@@ -189,9 +191,13 @@ Các skill tùy chọn từ nguồn uy tín đã kiểm chứng **`gamedev-skill
 | `unity-csharp-scripting` | 31.4K | Mẫu lifecycle MonoBehaviour, tránh cấp phát GC trong `Update`/`FixedUpdate` | `npx skills add gamedev-skills/awesome-gamedev-agent-skills@unity-csharp-scripting -g` | [skills.sh](https://skills.sh/gamedev-skills/awesome-gamedev-agent-skills/unity-csharp-scripting) |
 | `unity-animation` | 30.2K | Animator Blend Trees & Humanoid rigging khi thay Capsule ở Giai đoạn 6 | `npx skills add gamedev-skills/awesome-gamedev-agent-skills@unity-animation -g` | [skills.sh](https://skills.sh/gamedev-skills/awesome-gamedev-agent-skills/unity-animation) |
 | `unity-input-system` | 30K | Thiết kế Action Maps, Hold/Release Interactions & composite binding `Z+D` | `npx skills add gamedev-skills/awesome-gamedev-agent-skills@unity-input-system -g` | [skills.sh](https://skills.sh/gamedev-skills/awesome-gamedev-agent-skills/unity-input-system) |
-| `unity-scriptableobjects` | 29.9K | Kiến trúc Data-Driven (`PitchConfigSO`, `BallPhysicsConfigSO`, `PlayerStatsSO`) | `npx skills add gamedev-skills/awesome-gamedev-agent-skills@unity-scriptableobjects -g` | [skills.sh](https://skills.sh/gamedev-skills/awesome-gamedev-agent-skills/unity-scriptableobjects) |
+| `unity-scriptableobjects` | 30.5K | Kiến trúc Data-Driven (`PitchConfigSO`, `BallPhysicsConfigSO`, `PlayerStatsSO`) | `npx skills add gamedev-skills/awesome-gamedev-agent-skills@unity-scriptableobjects -g` | [skills.sh](https://skills.sh/gamedev-skills/awesome-gamedev-agent-skills/unity-scriptableobjects) |
 | `unity-physics` | 29.7K | Best practices PhysX 3D, `ContinuousDynamic`, damping & trigger filtering | `npx skills add gamedev-skills/awesome-gamedev-agent-skills@unity-physics -g` | [skills.sh](https://skills.sh/gamedev-skills/awesome-gamedev-agent-skills/unity-physics) |
 | `game-loop` | 9.5K | Thiết kế nhịp trận đấu, chuyển trạng thái và phản hồi vòng lặp | `npx skills add gamedev-skills/awesome-gamedev-agent-skills@game-loop -g` | [skills.sh](https://skills.sh/gamedev-skills/awesome-gamedev-agent-skills/game-loop) |
+| `game-developer` | 7.8K | Tư duy tổng thể kiến trúc, vòng đời gameplay và tối ưu hiệu năng đa engine | `npx skills add jeffallan/claude-skills@game-developer -g` | [skills.sh](https://skills.sh/jeffallan/claude-skills/game-developer) |
+| `unity` | 7K | Bộ quy ước triển khai Unity, tổ chức thư mục, scene & build pipeline | `npx skills add buruviqis88/agent-skills-kit@unity -g` | [skills.sh](https://skills.sh/buruviqis88/agent-skills-kit/unity) |
+| `scenario-unity-architecture` | 1.3K | Mẫu thiết kế kiến trúc module/assembly (`asmdef`) & phân tách trách nhiệm trong Unity | `npx skills add scenario-labs/skills@scenario-unity-architecture -g` | [skills.sh](https://skills.sh/scenario-labs/skills/scenario-unity-architecture) |
+| `game-development` | 1.1K | Thực hành kỹ thuật game dev cốt lõi, state machine & kiểm thử hồi quy | `npx skills add mindrally/skills@game-development -g` | [skills.sh](https://skills.sh/mindrally/skills/game-development) |
 
 ### 3.4. Công cụ ngoài & Nguồn tài nguyên 100% Miễn phí (CC0 / Open-Source)
 
@@ -4311,6 +4317,52 @@ unity build --target StandaloneWindows64 --output-path "Builds/StrikeEleven.exe"
 3. **Tách Presentation:** Chỉ đồng bộ vị trí, hướng mặt, vận tốc bóng, `ownerId`, tỷ số, đồng hồ; các hiệu ứng (Trail, Confetti, Audio, Hit-stop, HUD) tự suy diễn cục bộ ở mỗi máy.
 4. **Kiểm chứng chéo tiến trình:** Dùng **Multiplayer Play Mode (MPPM)** (Main Editor Host + Virtual Player Clone) và giả lập latency (`netcode.simulator set`) trước khi build.
 5. **Backend Live Services (`build-live-game`):** Tích hợp UGS **Authentication** (đăng nhập ẩn danh/tài khoản), **Cloud Save** (đội hình 5v5, áo đấu) và **Leaderboards** (bảng xếp hạng Elo).
+
+---
+
+## [x] Chương 9 — Kiểm toán Kiến trúc Chuẩn Kỹ sư Game (Senior Engineering Audit)
+
+Sau khi hoàn tất tích hợp 5 model `.fbx` Blender 5.3.1 ở Giai đoạn 8, dự án được rà soát theo chuẩn kỹ sư game chuyên nghiệp kết hợp các skill chính chủ Unity (`craft-game-floors`: `game-shell.md` & `game-audio.md`, `audio-setup-mixers`, `optimize-text-mesh-pro`) và bộ quy tắc cộng đồng đã kiểm chứng qua `/find-skills`.
+
+### 9.1. Dọn dẹp Starter Template URP & Chuẩn hóa Cấu trúc `Assets/`
+- **Đã xóa rác mẫu không dùng (kèm toàn bộ `.meta`):** `Assets/TutorialInfo/`, `Assets/Scenes/` (`SampleScene.unity`), `Assets/Readme.asset`, `Assets/Settings/SampleSceneProfile.asset`.
+- **Giữ nguyên tài nguyên có tham chiếu hệ thống:** `Assets/InputSystem_Actions.inputactions` (được tham chiếu bởi GUID `052faaac586de48259a63d0c4782560b` trong `ProjectSettings/EditorBuildSettings.asset`).
+- **Scene mặc định:** Cập nhật `templateDefaultScene: Assets/_Project/Scenes/Match5v5.unity` trong `ProjectSettings/ProjectSettings.asset`.
+
+### 9.2. Tối ưu Zero-GC cho Hot Loops (`Update` / `FixedUpdate` / 30 Hz)
+- **`TeamManager.cs`:** Tái sử dụng list `_defenseCandidates` và sắp xếp chèn (insertion sort) không cấp phát theo `sqrMagnitude` thay vì LINQ/sort cấp phát heap.
+- **`GoalReplayRecorder.cs`:** Thay bộ đệm động bằng **circular ring buffer cố định** `ReplayFrame[MaxFrames]` (`MaxTrackedPlayers = 10`), đảm bảo zero-allocation khi ghi ở tần suất 30 Hz.
+- **`MatchHUD.cs`:** Cache `_lastHomeScore`, `_lastAwayScore`, `_lastClockSec` (chỉ format/cập nhật TextMeshPro khi giá trị thay đổi) và cache `_mainCam`.
+
+### 9.3. Nâng cấp Audio Floor (Mix, Gain & Ducking)
+- **`ProceduralSfxFactory.cs`:** Bổ sung clip thứ 9 `CreateUiClickClip()` (~24 ms burst có lọc + fade 5 ms) cho phản hồi bấm nút UI.
+- **`LocalCareerProfile.cs`:** Thêm `SettingsVersion = 1`, `SfxVolume = 1f`, `CrowdVolume = 1f` kèm logic migration JSON cũ ngay trong `Deserialize()`.
+- **`MatchManager.cs`:** Thêm `SetSfxVolume`, `SetCrowdVolume`, `PlayUiClick`, property `CrowdSource`, biến thiên cao độ sút bóng (`0.92f..1.08f`), và **Pause Ducking `-6 dB` (`* 0.5f`)** áp dụng ngay khi bật/tắt Pause qua `SetPaused()` & `GetDesiredCrowdVolume()`.
+
+### 9.4. Clean Game Shell & Tối ưu uGUI Raycast
+- **`MatchHUD.cs`:** Bổ sung `WireAuditShell`, nhóm toàn bộ HUD trận đấu vào `GameplayHudRoot` (ẩn sạch ở Title Menu, chỉ bật khi `StartNewMatch`), thêm `FullTimeMainMenuButton`, `PauseSfxSlider` & `PauseCrowdSlider` (`SetValueWithoutNotify`), `ScreenFadeOverlay` (`CanvasGroup` fade `0.24s` unscaled time) và gắn tiếng click UI trong `BindButton`.
+- **`StrikeElevenSceneBuilder.cs`:** Đưa toàn bộ HUD trong trận vào `GameplayHudRoot`, đặt cặp nút `REMATCH` / `MAIN MENU` cạnh nhau trên `FullTimePanel`, mở rộng `PausePanel` (`480×540`) chứa 2 thanh trượt `SFX VOLUME` & `CROWD VOLUME` đồng bộ bảng màu, thêm `ScreenFadeOverlay`, và đặt `raycastTarget = false` trên mọi panel nền, thanh fill và TextMeshPro không tương tác (chỉ giữ `true` cho `Button`, `InputField`, nền/handle `Slider`).
+
+### 9.5. Nâng cấp Cổng CI Tự động (`scripts/ci_unity_guard.py`)
+- Bổ sung hàm `check_senior_architecture()` tự động chặn hồi quy:
+  - Cấm tái xuất hiện rác starter (`TutorialInfo`, `SampleScene.unity`, `Readme.asset`).
+  - Kiểm tra `4` file `.asmdef` JSON hợp lệ.
+  - Xác nhận đủ `5` model `.fbx` Blender và `3` Prefab tái sử dụng (`Ball.prefab`, `Player_Home.prefab`, `Player_Away.prefab`).
+
+### 9.6. Kết quả Kiểm chứng Phase 9
+
+| Hạng mục kiểm chứng | Kết quả | Ghi chú |
+|---|---|---|
+| Rebuild Scene (`Logs/phase9_scene.log`) | **PASS (Exit 0)** | `GlobalObjectIdHash: 4274343671`, Blender 3D + NGO `2.14.0` |
+| EditMode Tests (`Logs/phase9_editmode.xml`) | **`24/24` passed (`0` failed)** | Gồm test 9 clip SFX, ring buffer `GoalReplayRecorder`, migration JSON audio |
+| PlayMode Tests (`Logs/phase9_playmode2.xml`) | **`11/11` passed (`0` failed)** | Gồm test Clean Shell, gain layer, `-6 dB` pause ducking & zero raycast waste |
+| Windows x64 Build (`Logs/phase9_build.log`) | **`Result=Succeeded`** | `Errors=0`, `Warnings=0`, `SizeBytes=103321038` (~`103.3 MB`) |
+| `python scripts/ci_unity_guard.py` | **`PASSED`** | Clean `Assets/`, `4` asmdefs, `5` FBX models, `3` prefabs, `31` scripts |
+
+### 9.7. Hướng nâng cấp tùy chọn tiếp theo
+- Tạo asset `.mixer` (`AudioMixer`) thật trong Unity Editor UI để định tuyến bus `Master / SFX / Crowd` nâng cao.
+- Rig lại nhân vật theo chuẩn **Humanoid** trên Mixamo và nối `Animator Blend Tree` (`Idle / Jog / Sprint / Kick / Dive / Celebrate`).
+- Nâng cấp Online 1v1 từ LAN/localhost NGO sang **Unity Gaming Services (Sessions + Relay + Cloud Save + Leaderboards Elo)**.
 
 ---
 
