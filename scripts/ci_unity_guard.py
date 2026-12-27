@@ -234,12 +234,54 @@ def check_unity_meta_integrity(project_root: Path, errors: list[str], notes: lis
                 if not meta.is_file():
                     missing_meta.append(target.relative_to(project_root).as_posix())
 
+    clean_checkout_orphans: list[str] = []
+    assets_rel = assets_root.relative_to(REPO_ROOT).as_posix()
+    project_rel = project_root.relative_to(REPO_ROOT).as_posix()
+    orphan_set = set(orphan_meta)
+    try:
+        proc = subprocess.run(
+            ["git", "ls-files", "--", assets_rel],
+            cwd=REPO_ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+    except (OSError, subprocess.CalledProcessError):
+        notes.append("INFO: git ls-files unavailable; skipped clean-checkout meta parity check")
+    else:
+        tracked_files = {
+            line.strip().replace("\\", "/")
+            for line in proc.stdout.splitlines()
+            if line.strip()
+        }
+        tracked_dirs: set[str] = set()
+        assets_prefix = assets_rel + "/"
+        for rel in tracked_files:
+            if not rel.startswith(assets_prefix):
+                continue
+            parts = rel[len(assets_prefix):].split("/")
+            for idx in range(1, len(parts)):
+                tracked_dirs.add(assets_prefix + "/".join(parts[:idx]))
+
+        proj_prefix = "" if project_rel == "." else project_rel + "/"
+        for rel in sorted(tracked_files):
+            if not rel.endswith(".meta"):
+                continue
+            target = rel[:-5]
+            if target not in tracked_files and target not in tracked_dirs:
+                proj_rel = rel[len(proj_prefix):] if proj_prefix and rel.startswith(proj_prefix) else rel
+                if proj_rel not in orphan_set:
+                    clean_checkout_orphans.append(rel)
+
     for rel in missing_meta[:20]:
         errors.append(f"Missing .meta file for: {rel}")
     for rel in orphan_meta[:20]:
         errors.append(f"Orphan .meta file without target: {rel}")
+    for rel in clean_checkout_orphans[:20]:
+        errors.append(f"Orphan .meta file on clean git checkout (empty dir not materialized on clone): {rel}")
 
-    if not missing_meta and not orphan_meta:
+    if not missing_meta and not orphan_meta and not clean_checkout_orphans:
         notes.append(f"Meta integrity OK: {project_root.name}/Assets")
 
 
