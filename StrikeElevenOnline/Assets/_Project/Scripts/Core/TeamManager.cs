@@ -27,6 +27,7 @@ namespace StrikeEleven.Core
         public IReadOnlyList<PlayerAgent> Players => _players;
         public PlayerAgent ActivePlayer { get; private set; }
         public PlayerInputBrain InputBrain => _inputBrain;
+        public PlayerInputBrain ActiveInputBrain => (_customHumanBrain as PlayerInputBrain) ?? _inputBrain;
         private IPlayerBrain ActiveHumanBrain => _customHumanBrain ?? _inputBrain;
         public PlayerAgent BallCarrier => _ball != null && _ball.CurrentOwner != null && _ball.CurrentOwner.TeamSide == _side
             ? _ball.CurrentOwner
@@ -77,14 +78,12 @@ namespace StrikeEleven.Core
                 _players[i].ResetToKickoff();
             }
 
+            ActivePlayer = null;
+
             if (_isHumanTeam)
             {
                 PlayerAgent starter = FindByRole(PlayerRole.Forward) ?? (_players.Count > 0 ? _players[0] : null);
                 if (starter != null) ForceActivePlayer(starter);
-            }
-            else
-            {
-                ActivePlayer = null;
             }
         }
 
@@ -102,6 +101,10 @@ namespace StrikeEleven.Core
             {
                 PlayerAgent starter = FindByRole(PlayerRole.Forward) ?? (_players.Count > 0 ? _players[0] : null);
                 if (starter != null) ForceActivePlayer(starter);
+            }
+            else if (isHuman && ActivePlayer != null && ActivePlayer.ActiveBrain != ActiveHumanBrain)
+            {
+                ActivePlayer.SetBrain(ActiveHumanBrain);
             }
         }
 
@@ -122,9 +125,9 @@ namespace StrikeEleven.Core
         {
             IPlayerBrain humanBrain = ActiveHumanBrain;
             if (!_isHumanTeam || target == null || humanBrain == null) return;
-            if (ActivePlayer == target) return;
+            if (ActivePlayer == target && target.ActiveBrain == humanBrain) return;
 
-            if (ActivePlayer != null)
+            if (ActivePlayer != null && ActivePlayer != target)
             {
                 ActivePlayer.RestoreDefaultAIBrain();
             }

@@ -4640,4 +4640,29 @@ Phản hồi sau khi chơi thử Phase 11: *"tôi vẫn ko chuyển được bó
 
 ---
 
+## Chương 13 — Sửa lỗi xoay tròn, chuyền/đổi người phím S & Chế độ 2 Người trên 1 bàn phím
+
+Nhánh `feat/phase-13-no-spin-pass-2p-local` giải quyết triệt để phản hồi: *"sửa lỗi cầu thủ bị xoay tròn, chỉ quay mặt về hướng mũi tên của người chơi, thêm chế độ 2 người dùng trên 1 bàn phím như di chuyển bằng ASWD, bấm phím s là đổi người, s là chuyền thường bóng rời khỏi người chơi hiện tại và chuyển bóng lăn sang hướng cầu thủ quân ta theo hướng mũi tên"*.
+
+| # | Hạng mục | Giải pháp kỹ thuật Phase 13 |
+|---:|---|---|
+| 1 | **Cầu thủ bị xoay tròn khi va chạm / đứng yên** | Khóa toàn bộ 3 trục xoay (`RigidbodyConstraints.FreezeRotation`) trong `PlayerMotor.EnsureBodyConfigured()`, ép `angularVelocity = Vector3.zero` mỗi tick `FixedUpdate`, thay `SmoothDampAngle` bằng `_currentYawDeg = Mathf.MoveTowardsAngle(...)` và chỉ cập nhật hướng khi `_updateFacingRequested == true` (tắt auto-face của Jockey & bước đón bóng trung lập) |
+| 2 | **Chuyền sệt rời chân lăn thấp theo hướng mũi tên & đỡ bóng gọn** | Hạ `FirstTouchDamping` về `0.22f` (chống bóng đập người nhận bật văng), giới hạn tốc độ sau đỡ bóng của người đứng yên `<= 3.4 m/s`, nâng `KickImmunitySeconds = 0.35f`, xuất phát hướng chuyền từ vị trí bóng thật với `Vector3.up * 0.08f`, siết nón chọn đồng đội theo hướng mũi tên (`align >= 0.22f`, không tự chuyền ngược khi người chơi đã giữ phím hướng) |
+| 3 | **Phím `S` vừa chuyền vừa đổi người & chặn double-switch** | Khi không cầm bóng và không đứng trong tầm sút/đón bóng, bấm `S` (hoặc `Q`) đổi sang đồng đội gần bóng nhất; gỡ cơ chế tự hút chạy về bóng khi giữ `S` để không kéo lệch hướng mũi tên; khóa `_lastSwitchFrame` chống đổi người 2 lần trong cùng frame |
+| 4 | **Chế độ Đấu 2 Người (1 Bàn phím)** | Mở rộng `PlayerInputBrain.InputProfile` 4 chế độ (`SingleArrowsFcOnline`, `SingleWasd`, `LocalP1Wasd`, `LocalP2Arrows`) không trùng bất kỳ phím gameplay nào; thêm `Player2InputBrain`, nút **`ĐẤU 2 NGƯỜI (1 BÀN PHÍM)`**, vòng active P2 đỏ san hô (`Mat_ActiveRingAway`), `PassTargetRingP2`, thanh thể lực P2, overhead power bar P2, camera trung tâm giữa 2 người chơi, chấm radar P2 và hướng dẫn tiếng Việt 3 cột riêng cho chế độ 2P |
+
+### 13.1. Kết quả Kiểm chứng Tự động & Build Win64 (Phase 13)
+
+| Hạng mục | Kết quả | Chi tiết |
+|---|---|---|
+| Rebuild Scene (`Logs/phase13_scene2.log`) | **PASS (`EXIT_CODE=0`)** | 0 error CS, 0 warning CS; thêm `Mat_ActiveRingAway`, `Player2InputBrain`, `PassTargetRingP2`, nút/HUD 2 người |
+| Chụp ảnh kiểm duyệt (`Logs/phase13_capture.log`) | **PASS (`EXIT_CODE=0`)** | `unity_verify_broadcast_5v5.png` & `unity_verify_shot_fx_fd.png`: vòng `ActiveRing` mask trắng nhuộm cyan sắc nét, mũi tên hướng rõ, sóng xung kích cam + tia lửa mềm + vòng vàng mục tiêu chuyền |
+| EditMode Tests (`Logs/phase13_editmode2.xml`) | **`35/35` passed (`0` failed)** | `0.22s` — thêm kiểm tra 0 trùng phím P1/P2, chuyền sệt theo hướng mũi tên, và chuỗi tiếng Việt 2P |
+| PlayMode Tests (`Logs/phase13_playmode3.xml`) | **`24/24` passed (`0` failed)** | `16.08s` — thêm test khóa xoay khi va chạm mạnh, chuyền sệt lăn thấp & đỡ bước một gọn, `S`/`Q` đổi người không double-switch, và vòng đời chế độ 2P |
+| Windows x64 Build (`Logs/phase13_build.log`) | **`Result=Succeeded`** | `Errors=0`, `Warnings=0`, `SizeBytes=107194910` (tổng thư mục `Builds/` `107,715,550` bytes) |
+
+> **Sửa lỗi phát hiện trong kiểm thử Phase 13:** `TeamManager.ResetFormation()` trước đây gọi `RestoreDefaultAIBrain()` nhưng quên xóa `ActivePlayer = null`, khiến khi giao bóng/đá lại `Home_Forward` bị giữ nguyên AI và ẩn `ActiveRing`; đồng thời `BallPhysics.SetOwner()` được bổ sung hãm tốc bước một (`0.55 m/s` khi bóng lao vào thân người đứng yên, `1.25 m/s` hướng khác) chống bật ngược ống chân.
+
+---
+
 *Tài liệu được thiết kế & kiểm chứng tương thích với **Unity `6000.1.8f1` (URP 17)**, **Cinemachine `3.x`**, **New Input System** và **uGUI + TextMeshPro** tại `d:\game\antiCodeGame`.*

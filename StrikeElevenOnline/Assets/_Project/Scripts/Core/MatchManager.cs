@@ -40,6 +40,9 @@ namespace StrikeEleven.Core
         [SerializeField] private ParticleSystem _kickImpactBurst;
         [SerializeField] private Transform _kickShockwaveRing;
         [SerializeField] private Transform _passTargetRing;
+        [SerializeField] private PlayerInputBrain _awayLocalInputBrain;
+        [SerializeField] private Transform _passTargetRingP2;
+        [SerializeField] private BroadcastCameraTarget _cameraTarget;
         [SerializeField] private bool _startAtTitleMenu = true;
 
         public MatchState State { get; private set; } = MatchState.PreMatchCountdown;
@@ -51,11 +54,14 @@ namespace StrikeEleven.Core
         public bool IsPaused { get; private set; }
         public bool IsAtTitleMenu { get; private set; }
         public bool IsClientProxyMode { get; set; }
+        public bool IsLocalTwoPlayerMode { get; private set; }
         public bool IsAudioMuted { get; private set; }
         public float SfxVolume { get; private set; } = 1f;
         public float CrowdVolume { get; private set; } = 1f;
         public AudioSource CrowdSource => _crowdSource;
         public bool UseWasdControls => _homeTeam != null && _homeTeam.InputBrain != null && _homeTeam.InputBrain.UseWasdMovement;
+        public PlayerInputBrain AwayLocalInputBrain => _awayLocalInputBrain;
+        public Transform PassTargetRingP2 => _passTargetRingP2;
         public BallPhysics Ball => _ball;
         public TeamManager HomeTeam => _homeTeam;
         public TeamManager AwayTeam => _awayTeam;
@@ -151,6 +157,20 @@ namespace StrikeEleven.Core
             }
         }
 
+        public void ConfigurePhase13(
+            PlayerInputBrain awayLocalInputBrain,
+            Transform passTargetRingP2,
+            BroadcastCameraTarget cameraTarget)
+        {
+            _awayLocalInputBrain = awayLocalInputBrain;
+            _passTargetRingP2 = passTargetRingP2;
+            _cameraTarget = cameraTarget;
+            if (_passTargetRingP2 != null)
+            {
+                _passTargetRingP2.gameObject.SetActive(false);
+            }
+        }
+
         public void SetScoreForTest(int homeScore, int awayScore)
         {
             HomeScore = Mathf.Max(0, homeScore);
@@ -225,6 +245,7 @@ namespace StrikeEleven.Core
             StopEffectsAndRestoreTime();
             IsAtTitleMenu = true;
             IsPaused = false;
+            IsLocalTwoPlayerMode = false;
             HomeScore = 0;
             AwayScore = 0;
             HomeShots = 0;
@@ -234,11 +255,20 @@ namespace StrikeEleven.Core
             _isGoldenGoalActive = false;
             _trophyCeremony?.EndCeremony();
             _crowdCelebrator?.SetMode(CrowdMode.Ambient);
+            if (_awayLocalInputBrain != null) _awayLocalInputBrain.enabled = false;
+            _awayTeam?.SetHumanMode(false, null);
+            _cameraTarget?.SetSecondaryTeam(null);
+            if (_homeTeam != null && _homeTeam.InputBrain != null)
+            {
+                bool useWasd = CareerProfile != null && CareerProfile.UseWasdControls;
+                _homeTeam.InputBrain.SetInputProfile(useWasd ? PlayerInputBrain.InputProfile.SingleWasd : PlayerInputBrain.InputProfile.SingleArrowsFcOnline);
+            }
             _homeTeam?.SetMatchPlayable(false);
             _awayTeam?.SetMatchPlayable(false);
             _replayRecorder?.EndReplay();
             _replayRecorder?.SetRecording(false);
             ResetPositionsAndBall();
+            _hud?.SetLocalTwoPlayerUI(false);
             _hud?.HideFullTime();
             _hud?.HideCeremonyBanner();
             _hud?.HideGoalBanner();
@@ -250,6 +280,39 @@ namespace StrikeEleven.Core
         }
 
         public void StartNewMatch()
+        {
+            IsLocalTwoPlayerMode = false;
+            if (_awayLocalInputBrain != null) _awayLocalInputBrain.enabled = false;
+            _awayTeam?.SetHumanMode(false, null);
+            _cameraTarget?.SetSecondaryTeam(null);
+            if (_homeTeam != null && _homeTeam.InputBrain != null)
+            {
+                bool useWasd = CareerProfile != null && CareerProfile.UseWasdControls;
+                _homeTeam.InputBrain.SetInputProfile(useWasd ? PlayerInputBrain.InputProfile.SingleWasd : PlayerInputBrain.InputProfile.SingleArrowsFcOnline);
+            }
+            _hud?.SetLocalTwoPlayerUI(false);
+            BeginMatchInternal();
+        }
+
+        public void StartLocalTwoPlayerMatch()
+        {
+            IsLocalTwoPlayerMode = true;
+            if (_homeTeam != null && _homeTeam.InputBrain != null)
+            {
+                _homeTeam.InputBrain.SetInputProfile(PlayerInputBrain.InputProfile.LocalP1Wasd);
+            }
+            if (_awayLocalInputBrain != null)
+            {
+                _awayLocalInputBrain.enabled = true;
+                _awayLocalInputBrain.SetInputProfile(PlayerInputBrain.InputProfile.LocalP2Arrows);
+            }
+            _awayTeam?.SetHumanMode(true, _awayLocalInputBrain);
+            _cameraTarget?.SetSecondaryTeam(_awayTeam);
+            _hud?.SetLocalTwoPlayerUI(true);
+            BeginMatchInternal();
+        }
+
+        private void BeginMatchInternal()
         {
             _matchExplicitlyStarted = true;
             StopEffectsAndRestoreTime();
@@ -306,7 +369,8 @@ namespace StrikeEleven.Core
 
         public void Rematch()
         {
-            StartNewMatch();
+            if (IsLocalTwoPlayerMode) StartLocalTwoPlayerMatch();
+            else StartNewMatch();
         }
 
         public void TogglePause()
@@ -359,6 +423,7 @@ namespace StrikeEleven.Core
 
         public void ToggleControlsScheme()
         {
+            if (IsLocalTwoPlayerMode) return;
             ApplyControlsScheme(!UseWasdControls, save: true);
         }
 
@@ -569,7 +634,16 @@ namespace StrikeEleven.Core
 
                 case MatchState.KickOff:
                     _stateTimer -= dt;
-                    UpdatePassTargetIndicator(input);
+                    UpdatePassTargetIndicatorForTeam(_homeTeam, input, _passTargetRing);
+                    if (IsLocalTwoPlayerMode)
+                    {
+                        _hud?.UpdateSecondPlayerHud(_awayTeam != null ? _awayTeam.ActivePlayer : null, _awayLocalInputBrain);
+                        UpdatePassTargetIndicatorForTeam(_awayTeam, _awayLocalInputBrain, _passTargetRingP2);
+                    }
+                    else if (_passTargetRingP2 != null)
+                    {
+                        _passTargetRingP2.gameObject.SetActive(false);
+                    }
                     if (_stateTimer <= 0f || (_ball != null && _ball.Velocity.sqrMagnitude > 0.5f))
                     {
                         SetState(MatchState.Playing, 0f);
@@ -581,7 +655,16 @@ namespace StrikeEleven.Core
                     TimeRemaining = Mathf.Max(0f, TimeRemaining - dt);
                     _hud?.UpdateScoreAndClock(HomeScore, AwayScore, TimeRemaining);
                     _hud?.UpdateActivePlayerHud(_homeTeam != null ? _homeTeam.ActivePlayer : null, input);
-                    UpdatePassTargetIndicator(input);
+                    UpdatePassTargetIndicatorForTeam(_homeTeam, input, _passTargetRing);
+                    if (IsLocalTwoPlayerMode)
+                    {
+                        _hud?.UpdateSecondPlayerHud(_awayTeam != null ? _awayTeam.ActivePlayer : null, _awayLocalInputBrain);
+                        UpdatePassTargetIndicatorForTeam(_awayTeam, _awayLocalInputBrain, _passTargetRingP2);
+                    }
+                    else if (_passTargetRingP2 != null)
+                    {
+                        _passTargetRingP2.gameObject.SetActive(false);
+                    }
                     if (TimeRemaining <= 0f) FinishMatch();
                     break;
 
@@ -649,7 +732,7 @@ namespace StrikeEleven.Core
             }
 
             PlayClip(_whistleClip, 1f);
-            if (CareerProfile != null)
+            if (!IsLocalTwoPlayerMode && CareerProfile != null)
             {
                 LocalCareerProfile.RecordMatchResult(CareerProfile, HomeScore, AwayScore);
                 LocalCareerProfile.Save(CareerProfile);
@@ -710,6 +793,7 @@ namespace StrikeEleven.Core
             }
             if (_kickShockwaveRing != null) _kickShockwaveRing.gameObject.SetActive(false);
             if (_passTargetRing != null) _passTargetRing.gameObject.SetActive(false);
+            if (_passTargetRingP2 != null) _passTargetRingP2.gameObject.SetActive(false);
             if (_broadcastCamera != null) _broadcastCamera.Lens.FieldOfView = _baseBroadcastFov;
             Time.timeScale = 1f;
         }
@@ -717,6 +801,7 @@ namespace StrikeEleven.Core
         private void HandleBallKicked(Vector3 pos, KickType type, float power01)
         {
             bool isHomeKicker = _ball != null && _ball.LastKicker != null && _ball.LastKicker.TeamSide == TeamSide.Home;
+            bool isAwayHumanKicker = IsLocalTwoPlayerMode && _ball != null && _ball.LastKicker != null && _ball.LastKicker.TeamSide == TeamSide.Away;
             if (type == KickType.PowerShot || type == KickType.FinesseShot || type == KickType.PowerDriveFD || type == KickType.LowDrivenDD)
             {
                 if (_ball != null && _ball.LastKicker != null)
@@ -726,14 +811,14 @@ namespace StrikeEleven.Core
                 }
             }
             PlayKickPresentation(type, power01);
-            PlayKickVfx(pos, type, power01, isHomeKicker);
+            PlayKickVfx(pos, type, power01, isHomeKicker || isAwayHumanKicker);
         }
 
         private void HandleKnockOnTriggered(PlayerAgent owner, Vector3 direction)
         {
             if (owner == null || _ball == null) return;
             EmitKickBurst(_ball.Position, new Color(1f, 0.85f, 0.25f, 1f), direction, 12);
-            if (owner.TeamSide == TeamSide.Home)
+            if (owner.TeamSide == TeamSide.Home || (IsLocalTwoPlayerMode && owner.TeamSide == TeamSide.Away))
             {
                 _hud?.ShowShotCallout(VietnameseStrings.CalloutKnockOn, Palette.AccentGold, 0.85f);
             }
@@ -824,13 +909,13 @@ namespace StrikeEleven.Core
             _shockwaveRoutine = null;
         }
 
-        private void UpdatePassTargetIndicator(PlayerInputBrain input)
+        private void UpdatePassTargetIndicatorForTeam(TeamManager team, PlayerInputBrain input, Transform ring)
         {
-            if (_passTargetRing == null) return;
-            PlayerAgent active = _homeTeam != null ? _homeTeam.ActivePlayer : null;
+            if (ring == null) return;
+            PlayerAgent active = team != null ? team.ActivePlayer : null;
             if (active == null || input == null)
             {
-                _passTargetRing.gameObject.SetActive(false);
+                ring.gameObject.SetActive(false);
                 return;
             }
             var action = input.ActiveChargeAction;
@@ -840,18 +925,18 @@ namespace StrikeEleven.Core
                 || action == PlayerInputBrain.ChargeAction.LoftedThroughBall;
             if (!active.HasBall && !isChargingPass)
             {
-                _passTargetRing.gameObject.SetActive(false);
+                ring.gameObject.SetActive(false);
                 return;
             }
             bool isThrough = action == PlayerInputBrain.ChargeAction.ThroughBall || action == PlayerInputBrain.ChargeAction.LoftedThroughBall;
             PlayerAgent target = active.Actions.FindBestPassTarget(input.CurrentAimDirection, isThrough, !input.HasExplicitAim);
             if (target == null)
             {
-                _passTargetRing.gameObject.SetActive(false);
+                ring.gameObject.SetActive(false);
                 return;
             }
-            _passTargetRing.position = new Vector3(target.transform.position.x, 0.032f, target.transform.position.z);
-            _passTargetRing.gameObject.SetActive(true);
+            ring.position = new Vector3(target.transform.position.x, 0.032f, target.transform.position.z);
+            ring.gameObject.SetActive(true);
         }
 
         private void HandlePostHit(Vector3 point, float intensity01)

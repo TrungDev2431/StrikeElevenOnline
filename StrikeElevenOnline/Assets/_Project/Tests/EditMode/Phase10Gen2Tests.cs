@@ -9,6 +9,7 @@ using StrikeEleven.UI;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace StrikeEleven.Tests.EditMode
 {
@@ -264,6 +265,118 @@ namespace StrikeEleven.Tests.EditMode
             Assert.AreEqual(mid, ball.IntendedReceiver);
             Assert.GreaterOrEqual(ball.Velocity.magnitude, 12f);
             Assert.Less(ball.Velocity.x, 0f, "Ball must launch backward toward Home_MidL.");
+        }
+
+        [Test]
+        public void InputProfiles_LocalP1AndP2_HaveZeroKeyOverlap_AndPreserve1PPresets()
+        {
+            var go1 = new GameObject("P1Brain");
+            var go2 = new GameObject("P2Brain");
+            var p1 = go1.AddComponent<PlayerInputBrain>();
+            var p2 = go2.AddComponent<PlayerInputBrain>();
+            _created.Add(go1);
+            _created.Add(go2);
+
+            p1.SetInputProfile(PlayerInputBrain.InputProfile.LocalP1Wasd);
+            p2.SetInputProfile(PlayerInputBrain.InputProfile.LocalP2Arrows);
+
+            HashSet<string> p1Paths = CollectGameplayBindingPaths(p1.ActionMap);
+            HashSet<string> p2Paths = CollectGameplayBindingPaths(p2.ActionMap);
+
+            Assert.IsTrue(p1Paths.Contains("<Keyboard>/w"));
+            Assert.IsTrue(p1Paths.Contains("<Keyboard>/a"));
+            Assert.IsTrue(p1Paths.Contains("<Keyboard>/s"));
+            Assert.IsTrue(p1Paths.Contains("<Keyboard>/d"));
+            Assert.IsTrue(p1Paths.Contains("<Keyboard>/f"));
+            Assert.IsTrue(p1Paths.Contains("<Keyboard>/g"));
+
+            Assert.IsTrue(p2Paths.Contains("<Keyboard>/upArrow"));
+            Assert.IsTrue(p2Paths.Contains("<Keyboard>/downArrow"));
+            Assert.IsTrue(p2Paths.Contains("<Keyboard>/leftArrow"));
+            Assert.IsTrue(p2Paths.Contains("<Keyboard>/rightArrow"));
+            Assert.IsTrue(p2Paths.Contains("<Keyboard>/j"));
+            Assert.IsTrue(p2Paths.Contains("<Keyboard>/k"));
+
+            p1Paths.IntersectWith(p2Paths);
+            Assert.AreEqual(0, p1Paths.Count,
+                $"Local P1 and P2 share conflicting bindings: {string.Join(", ", p1Paths)}");
+        }
+
+        private static HashSet<string> CollectGameplayBindingPaths(InputActionMap map)
+        {
+            var set = new HashSet<string>();
+            if (map == null) return set;
+            foreach (InputAction action in map.actions)
+            {
+                if (action.name == "Pause" || action.name == "SkipReplay") continue;
+                foreach (InputBinding binding in action.bindings)
+                {
+                    if (binding.isComposite) continue;
+                    if (!string.IsNullOrEmpty(binding.effectivePath))
+                    {
+                        set.Add(binding.effectivePath);
+                    }
+                }
+            }
+            return set;
+        }
+
+        [Test]
+        public void GroundPass_AimsStrictlyTowardTeammateInArrowDirection_AndDetachesWithLowTurfRoll()
+        {
+            var ballGo = new GameObject("Ball_StrictPass");
+            Vector3 startBallPos = new Vector3(0.5f, 0.24f, 0f);
+            ballGo.transform.position = startBallPos;
+            var ball = ballGo.AddComponent<BallPhysics>();
+            ball.Configure(_ballCfg, _pitch, null, null);
+            _created.Add(ballGo);
+
+            var home = new StubTeam { Side = TeamSide.Home };
+            var away = new StubTeam { Side = TeamSide.Away };
+
+            PlayerAgent Make(string name, PlayerRole role, Vector3 pos)
+            {
+                var go = new GameObject(name);
+                go.transform.position = pos;
+                var ag = go.AddComponent<PlayerAgent>();
+                ag.Initialize(TeamSide.Home, role, home, away, ball, _pitch, _ballCfg, _stats, null, null, null, null);
+                home.List.Add(ag);
+                _created.Add(go);
+                return ag;
+            }
+
+            PlayerAgent passer = Make("Passer", PlayerRole.Forward, Vector3.zero);
+            PlayerAgent mateUpRight = Make("MateUpRight", PlayerRole.MidfielderLeft, new Vector3(8f, 0f, 8f));
+            Make("MateDownRight", PlayerRole.MidfielderRight, new Vector3(8f, 0f, -8f));
+            Make("MateBack", PlayerRole.Defender, new Vector3(-8f, 0f, 0f));
+
+            ball.SetOwner(passer, 0f);
+            Assert.IsTrue(passer.Actions.ExecuteGroundPass(new Vector3(0.7f, 0f, 0.7f), 0.5f, hasExplicitAim: true));
+            Assert.IsNull(ball.CurrentOwner);
+            Assert.AreEqual(BallControlMode.FreeBall, ball.ControlMode);
+            Assert.AreEqual(mateUpRight, ball.IntendedReceiver);
+            Assert.LessOrEqual(ball.Velocity.y, 0.25f, "Ground pass must roll low along the turf.");
+
+            Vector3 expectedDir = mateUpRight.transform.position - startBallPos;
+            expectedDir.y = 0f;
+            Vector3 flatVel = new Vector3(ball.Velocity.x, 0f, ball.Velocity.z);
+            Assert.Greater(Vector3.Dot(flatVel.normalized, expectedDir.normalized), 0.96f);
+        }
+
+        [Test]
+        public void VietnameseStrings_Local2PGuideAndHints_AreLocalizedAndTwoLines()
+        {
+            string hint2P = VietnameseStrings.GetLocalTwoPlayerHint();
+            Assert.AreEqual(2, hint2P.Split('\n').Length);
+            Assert.IsTrue(hint2P.Contains("WASD") && hint2P.Contains("Mũi tên") && hint2P.Contains("P1") && hint2P.Contains("P2"));
+
+            VietnameseStrings.GetGuideColumns(false, true, out string c1, out string c2, out string c3);
+            Assert.IsTrue(c1.Contains("P1") && c1.Contains("WASD"));
+            Assert.IsTrue(c2.Contains("P2") && c2.Contains("Mũi tên"));
+            Assert.IsTrue(c3.Contains("FD") && c3.Contains("ZD"));
+
+            string offBall1P = VietnameseStrings.GetContextualHint(false, false, false);
+            Assert.IsTrue(offBall1P.Contains("S") && offBall1P.Contains("Đổi người"));
         }
     }
 }

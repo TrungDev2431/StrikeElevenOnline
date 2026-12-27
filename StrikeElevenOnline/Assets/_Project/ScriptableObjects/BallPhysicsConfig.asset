@@ -32,8 +32,8 @@ MonoBehaviour:
   TouchLeadKnockOn: 2.55
   SoftControlMaxDistance: 1.35
   KnockOnMaxDistance: 2.65
-  FirstTouchDamping: 0.42
-  KickImmunitySeconds: 0.3
+  FirstTouchDamping: 0.22
+  KickImmunitySeconds: 0.35
   TackleStealImmunitySeconds: 0.35
   MinPassSpeed: 13
   MaxPassSpeed: 23

@@ -319,5 +319,237 @@ namespace StrikeEleven.Tests.PlayMode
             mm.OpenMainMenu();
             yield return null;
         }
+
+        [UnityTest]
+        public IEnumerator PlayerMotor_NeverSpinsOnCollision_AndFacesStrictlyInputDirection()
+        {
+            yield return LoadMatchScene();
+
+            MatchManager mm = Object.FindFirstObjectByType<MatchManager>();
+            Assert.IsNotNull(mm);
+            mm.ForcePlayingForImmediatePlay();
+            yield return new WaitForFixedUpdate();
+
+            mm.AwayTeam.SetMatchPlayable(false);
+            PlayerAgent fwd = mm.HomeTeam.FindByRole(PlayerRole.Forward);
+            Assert.IsNotNull(fwd);
+            fwd.SetBrain(null);
+            Rigidbody rb = fwd.GetComponent<Rigidbody>();
+            Assert.IsNotNull(rb);
+            Assert.AreEqual(RigidbodyConstraints.FreezeRotation, rb.constraints & RigidbodyConstraints.FreezeRotation,
+                "PlayerMotor Rigidbody must freeze all rotation axes to eliminate spin.");
+
+            // Place player facing +X (90 deg), ram ball off-center at z=+0.32m with 24 m/s while idle
+            BallPhysics ball = mm.Ball;
+            fwd.Motor.ResetMotor(new Vector3(0f, 0f, 0f), Quaternion.LookRotation(Vector3.right, Vector3.up));
+            fwd.Motor.SetMoveInput(Vector3.zero, false, false, updateFacing: false);
+            ball.ResetTo(new Vector3(2.0f, 0.45f, 0.32f));
+            Physics.SyncTransforms();
+            ball.Body.linearVelocity = new Vector3(-24f, 0f, 0f);
+
+            float elapsed = 0f;
+            while (elapsed < 0.40f)
+            {
+                yield return new WaitForFixedUpdate();
+                elapsed += Time.fixedDeltaTime;
+            }
+
+            Assert.Less(rb.angularVelocity.magnitude, 0.01f, "Player must never accumulate collision angular velocity.");
+            Assert.Less(Mathf.Abs(Mathf.DeltaAngle(90f, fwd.transform.eulerAngles.y)), 0.5f,
+                $"Idle player rotated unexpectedly on collision: yaw={fwd.transform.eulerAngles.y:F2}");
+
+            // Move ball away and clear any brain re-attached when claiming the colliding ball
+            ball.ResetTo(new Vector3(12f, 0.24f, 0f));
+            fwd.SetBrain(null);
+
+            // Turn strictly toward +Z
+            elapsed = 0f;
+            while (elapsed < 0.45f)
+            {
+                fwd.Motor.SetMoveInput(Vector3.forward, false, false, updateFacing: true);
+                yield return new WaitForFixedUpdate();
+                elapsed += Time.fixedDeltaTime;
+            }
+            Assert.Greater(Vector3.Dot(fwd.transform.forward, Vector3.forward), 0.99f,
+                $"Expected player facing +Z, got {fwd.transform.forward}");
+
+            // Turn strictly toward -X
+            elapsed = 0f;
+            while (elapsed < 0.45f)
+            {
+                fwd.Motor.SetMoveInput(Vector3.left, false, false, updateFacing: true);
+                yield return new WaitForFixedUpdate();
+                elapsed += Time.fixedDeltaTime;
+            }
+            Assert.Greater(Vector3.Dot(fwd.transform.forward, Vector3.left), 0.99f,
+                $"Expected player facing -X, got {fwd.transform.forward}");
+
+            // Release input and ram off-center again — facing must stay locked on -X
+            fwd.Motor.SetMoveInput(Vector3.zero, false, false, updateFacing: false);
+            ball.ResetTo(new Vector3(fwd.transform.position.x - 1.8f, 0.45f, fwd.transform.position.z - 0.32f));
+            Physics.SyncTransforms();
+            ball.Body.linearVelocity = new Vector3(24f, 0f, 0f);
+            elapsed = 0f;
+            while (elapsed < 0.35f)
+            {
+                yield return new WaitForFixedUpdate();
+                elapsed += Time.fixedDeltaTime;
+            }
+            Assert.Greater(Vector3.Dot(fwd.transform.forward, Vector3.left), 0.99f,
+                "Player facing drifted after releasing directional input.");
+            Assert.Less(rb.angularVelocity.magnitude, 0.01f);
+
+            mm.OpenMainMenu();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator GroundPass_RollsFreelyToAimedTeammate_AndTeammateTrapsCleanly()
+        {
+            yield return LoadMatchScene();
+
+            MatchManager mm = Object.FindFirstObjectByType<MatchManager>();
+            Assert.IsNotNull(mm);
+            mm.ForcePlayingForImmediatePlay();
+            yield return new WaitForFixedUpdate();
+
+            mm.AwayTeam.SetMatchPlayable(false);
+            PlayerAgent fwd = mm.HomeTeam.FindByRole(PlayerRole.Forward);
+            PlayerAgent midL = mm.HomeTeam.FindByRole(PlayerRole.MidfielderLeft);
+            PlayerAgent midR = mm.HomeTeam.FindByRole(PlayerRole.MidfielderRight);
+            Assert.IsNotNull(fwd);
+            Assert.IsNotNull(midL);
+            Assert.IsNotNull(midR);
+
+            fwd.SetBrain(null);
+            midL.SetBrain(null);
+            midR.SetBrain(null);
+
+            fwd.Motor.ResetMotor(new Vector3(-2f, 0f, 0f), Quaternion.LookRotation(Vector3.forward, Vector3.up));
+            midL.Motor.ResetMotor(new Vector3(-2f, 0f, 7.5f), Quaternion.LookRotation(Vector3.right, Vector3.up));
+            midR.Motor.ResetMotor(new Vector3(-2f, 0f, -7.5f), Quaternion.LookRotation(Vector3.right, Vector3.up));
+            BallPhysics ball = mm.Ball;
+            ball.ResetTo(new Vector3(-2f, 0.24f, 0.65f));
+            ball.SetOwner(fwd, 0f);
+            Physics.SyncTransforms();
+
+            Assert.IsTrue(fwd.Actions.ExecuteGroundPass(Vector3.forward, 0.5f, hasExplicitAim: true));
+            Assert.IsNull(ball.CurrentOwner, "Passed ball must immediately leave passer.");
+            Assert.AreEqual(midL, ball.IntendedReceiver);
+            Assert.AreEqual(midL, mm.HomeTeam.ActivePlayer, "Control must auto-switch to intended pass receiver.");
+            fwd.SetBrain(null);
+            midL.SetBrain(null);
+
+            float maxY = 0f;
+            bool trapped = false;
+            float elapsed = 0f;
+            while (elapsed < 1.1f)
+            {
+                fwd.Motor.SetMoveInput(Vector3.zero, false, false, updateFacing: false);
+                midL.Motor.SetMoveInput(Vector3.zero, false, false, updateFacing: false);
+                midR.Motor.SetMoveInput(Vector3.zero, false, false, updateFacing: false);
+                yield return new WaitForFixedUpdate();
+                elapsed += Time.fixedDeltaTime;
+                maxY = Mathf.Max(maxY, ball.Position.y);
+                if (ball.CurrentOwner == midL)
+                {
+                    trapped = true;
+                }
+            }
+
+            Assert.Less(maxY, 0.55f, $"Expected ground pass to roll low along turf (< 0.55m), got {maxY:F2}m.");
+            Assert.IsTrue(trapped, "Aimed teammate should receive and trap the ground pass cleanly.");
+            Assert.AreEqual(midL, ball.CurrentOwner, "Stationary receiver should retain trapped ball instead of blasting through.");
+
+            mm.OpenMainMenu();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator OffBallPassKey_SwitchesToClosestDefender_WithoutDoubleSwitch()
+        {
+            yield return LoadMatchScene();
+
+            MatchManager mm = Object.FindFirstObjectByType<MatchManager>();
+            Assert.IsNotNull(mm);
+            mm.ForcePlayingForImmediatePlay();
+            yield return null;
+
+            PlayerAgent awayFwd = mm.AwayTeam.FindByRole(PlayerRole.Forward);
+            PlayerAgent homeDef = mm.HomeTeam.FindByRole(PlayerRole.Defender);
+            PlayerAgent homeFwd = mm.HomeTeam.FindByRole(PlayerRole.Forward);
+            Assert.IsNotNull(awayFwd);
+            Assert.IsNotNull(homeDef);
+            Assert.IsNotNull(homeFwd);
+
+            awayFwd.Motor.ResetMotor(homeDef.transform.position + new Vector3(1.5f, 0f, 0f), Quaternion.LookRotation(Vector3.left, Vector3.up));
+            mm.Ball.ResetTo(awayFwd.transform.position + Vector3.left * 0.6f + Vector3.up * 0.24f);
+            mm.Ball.SetOwner(awayFwd, 0f);
+            mm.HomeTeam.ForceActivePlayer(homeFwd);
+            yield return null;
+
+            PlayerInputBrain brain = mm.HomeTeam.ActiveInputBrain;
+            Assert.IsNotNull(brain);
+            Assert.IsTrue(brain.TriggerOffBallSwitchForTest(), "First off-ball S/Q switch should succeed.");
+            Assert.AreEqual(homeDef, mm.HomeTeam.ActivePlayer, "Off-ball switch must pick closest defender to ball.");
+            Assert.IsFalse(brain.TriggerOffBallSwitchForTest(), "Second switch on same frame must be suppressed.");
+            Assert.AreEqual(homeDef, mm.HomeTeam.ActivePlayer);
+
+            mm.OpenMainMenu();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator LocalTwoPlayerMode_ActivatesBothHumanTeams_DistinctProfilesAndHUD_AndRematchPreservesMode()
+        {
+            yield return LoadMatchScene();
+
+            MatchManager mm = Object.FindFirstObjectByType<MatchManager>();
+            MatchHUD hud = Object.FindFirstObjectByType<MatchHUD>();
+            Assert.IsNotNull(mm);
+            Assert.IsNotNull(hud);
+
+            mm.StartLocalTwoPlayerMatch();
+            yield return null;
+
+            Assert.IsTrue(mm.IsLocalTwoPlayerMode);
+            Assert.IsTrue(mm.HomeTeam.IsHumanTeam);
+            Assert.IsTrue(mm.AwayTeam.IsHumanTeam);
+            Assert.IsNotNull(mm.HomeTeam.ActivePlayer);
+            Assert.IsNotNull(mm.AwayTeam.ActivePlayer);
+            Assert.IsTrue(mm.HomeTeam.ActivePlayer.IsHumanControlled);
+            Assert.IsTrue(mm.AwayTeam.ActivePlayer.IsHumanControlled);
+            Assert.AreEqual(PlayerInputBrain.InputProfile.LocalP1Wasd, mm.HomeTeam.ActiveInputBrain.Profile);
+            Assert.AreEqual(PlayerInputBrain.InputProfile.LocalP2Arrows, mm.AwayTeam.ActiveInputBrain.Profile);
+            Assert.IsNotNull(hud.P2StaminaRoot);
+            Assert.IsTrue(hud.P2StaminaRoot.activeSelf);
+
+            Renderer homeRing = mm.HomeTeam.ActivePlayer.transform.Find("ActiveRing")?.GetComponent<Renderer>();
+            Renderer awayRing = mm.AwayTeam.ActivePlayer.transform.Find("ActiveRing")?.GetComponent<Renderer>();
+            Assert.IsNotNull(homeRing);
+            Assert.IsNotNull(awayRing);
+            Assert.IsTrue(homeRing.gameObject.activeSelf);
+            Assert.IsTrue(awayRing.gameObject.activeSelf);
+            Assert.AreNotEqual(homeRing.sharedMaterial.name, awayRing.sharedMaterial.name,
+                "P1 and P2 active rings must have distinct material colors.");
+
+            mm.Rematch();
+            yield return null;
+            Assert.IsTrue(mm.IsLocalTwoPlayerMode);
+            Assert.IsTrue(mm.AwayTeam.IsHumanTeam);
+            Assert.IsTrue(mm.HomeTeam.ActivePlayer.IsHumanControlled);
+            Assert.IsTrue(mm.AwayTeam.ActivePlayer.IsHumanControlled);
+
+            mm.OpenMainMenu();
+            mm.StartNewMatch();
+            yield return null;
+            Assert.IsFalse(mm.IsLocalTwoPlayerMode);
+            Assert.IsFalse(mm.AwayTeam.IsHumanTeam);
+            Assert.IsTrue(mm.HomeTeam.ActivePlayer.IsHumanControlled);
+            Assert.IsFalse(hud.P2StaminaRoot.activeSelf);
+
+            mm.OpenMainMenu();
+            yield return null;
+        }
     }
 }

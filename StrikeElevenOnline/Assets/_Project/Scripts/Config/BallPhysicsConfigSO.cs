@@ -30,10 +30,10 @@ namespace StrikeEleven.Config
         public float TouchLeadKnockOn = 2.55f;
         public float SoftControlMaxDistance = 1.35f;
         public float KnockOnMaxDistance = 2.65f;
-        public float FirstTouchDamping = 0.42f;
+        public float FirstTouchDamping = 0.22f;
 
         [Header("Possession Lockout")]
-        public float KickImmunitySeconds = 0.30f;
+        public float KickImmunitySeconds = 0.35f;
         public float TackleStealImmunitySeconds = 0.35f;
 
         [Header("Toc do Chuyen / Choc khe / Sut")]

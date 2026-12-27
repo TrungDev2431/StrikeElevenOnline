@@ -384,13 +384,25 @@ namespace StrikeEleven.Ball
                         // First-touch cushioning: preserve realistic momentum fraction instead of gluing dead!
                         float damp = agent.Motor != null && agent.Motor.IsJockeying
                             ? 0.12f
-                            : (_config != null ? _config.FirstTouchDamping : 0.32f);
+                            : (_config != null ? _config.FirstTouchDamping : 0.22f);
                         Vector3 incoming = _rb.linearVelocity;
                         Vector3 carry = agent.Motor != null ? agent.Motor.HorizontalVelocity : Vector3.zero;
-                        _rb.linearVelocity = new Vector3(
+                        Vector3 nextFlat = new Vector3(
                             incoming.x * damp + carry.x * (1f - damp),
-                            incoming.y * 0.45f,
+                            0f,
                             incoming.z * damp + carry.z * (1f - damp));
+                        if (carry.sqrMagnitude < 0.25f)
+                        {
+                            Vector3 toAgent = agent.transform.position - _rb.position;
+                            toAgent.y = 0f;
+                            bool movingIntoBody = toAgent.sqrMagnitude > 0.01f && Vector3.Dot(nextFlat, toAgent) > 0f;
+                            float maxTrapSpeed = movingIntoBody ? 0.55f : 1.25f;
+                            if (nextFlat.sqrMagnitude > maxTrapSpeed * maxTrapSpeed)
+                            {
+                                nextFlat = nextFlat.normalized * maxTrapSpeed;
+                            }
+                        }
+                        _rb.linearVelocity = new Vector3(nextFlat.x, incoming.y * 0.45f, nextFlat.z);
                     }
                 }
                 if (immunityOverride >= 0f)
@@ -442,10 +454,10 @@ namespace StrikeEleven.Ball
             IntendedReceiver = intendedReceiver;
             _knockOnTimer = 0f;
             _flightAge = 0f;
-            _kickImmunityTimer = _config != null ? _config.KickImmunitySeconds : 0.30f;
+            _kickImmunityTimer = _config != null ? _config.KickImmunitySeconds : 0.35f;
 
             // Ignore collision with kicker's own capsule so 360-degree & backward passes never ricochet back!
-            IgnoreKickerCollision(kicker, 0.32f);
+            IgnoreKickerCollision(kicker, 0.35f);
 
             if (kicker != null && initialVelocity.sqrMagnitude > 0.01f)
             {
@@ -461,6 +473,7 @@ namespace StrikeEleven.Ball
                         startPos = kicker.transform.position + dir * 0.48f;
                         startPos.y = Mathf.Max(startPos.y, _config != null ? _config.Radius + 0.04f : 0.25f);
                         _rb.position = startPos;
+                        transform.position = startPos;
                     }
                 }
             }

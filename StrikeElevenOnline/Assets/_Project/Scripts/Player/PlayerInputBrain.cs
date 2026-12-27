@@ -8,6 +8,15 @@ namespace StrikeEleven.Player
     {
         [Tooltip("false = Chuan FC Online PC (Arrow di chuyen, A/S/W/D/Z+D/Q+W/Q/E/C hanh dong). true = WASD di chuyen, U/J/I/K/L/O hanh dong.")]
         [SerializeField] private bool _useWasdMovement = false;
+        [SerializeField] private InputProfile _profile = InputProfile.SingleArrowsFcOnline;
+
+        public enum InputProfile : byte
+        {
+            SingleArrowsFcOnline = 0, // 1P default FC Online PC
+            SingleWasd = 1,           // 1P alternate WASD
+            LocalP1Wasd = 2,          // 2P Same-Keyboard P1 (Home/Blue)
+            LocalP2Arrows = 3         // 2P Same-Keyboard P2 (Away/Red)
+        }
 
         public enum ChargeAction : byte
         {
@@ -40,6 +49,7 @@ namespace StrikeEleven.Player
         private ChargeAction _activeCharge = ChargeAction.None;
         private float _chargeTimer;
         private float _switchGraceTimer;
+        private int _lastSwitchFrame = -1;
         private Vector3 _lastAimDir = Vector3.right;
         private bool _hasExplicitMoveAim;
         private bool _qUsedForLoft;
@@ -54,7 +64,9 @@ namespace StrikeEleven.Player
         private float _lastSprintTapTime = -10f;
 
         public bool IsHumanControlled => true;
-        public bool UseWasdMovement => _useWasdMovement;
+        public InputProfile Profile => _profile;
+        public bool UseWasdMovement => _profile == InputProfile.SingleWasd || _profile == InputProfile.LocalP1Wasd;
+        public InputActionMap ActionMap => _actionMap;
         public bool IsCharging => _activeCharge != ChargeAction.None;
         public ChargeAction ActiveChargeAction => _activeCharge;
         public bool HasBufferedAction => _bufferedAction != ChargeAction.None && _bufferTimer > 0f;
@@ -77,21 +89,40 @@ namespace StrikeEleven.Player
         {
             _bufferedAction = action;
             _bufferedPower = Mathf.Clamp(power01, 0.12f, 1f);
-            _bufferedAim = aimDir.sqrMagnitude > 0.01f ? aimDir.normalized : Vector3.right;
+            _bufferedAim = aimDir.sqrMagnitude > 0.01f ? aimDir.normalized : GetDefaultTeamForward();
             _bufferedExplicitAim = true;
             _bufferTimer = 0.55f;
             TryFlushBufferedAction();
         }
 
+        public bool TriggerOffBallSwitchForTest()
+        {
+            if (Time.frameCount == _lastSwitchFrame || _agent == null || _agent.Team == null) return false;
+            _lastSwitchFrame = Time.frameCount;
+            return _agent.Team.SwitchToBestDefender(_agent);
+        }
+
         public void SetUseWasdMovement(bool useWasd)
         {
             _useWasdMovement = useWasd;
+            SetInputProfile(useWasd ? InputProfile.SingleWasd : InputProfile.SingleArrowsFcOnline);
+        }
+
+        public void SetInputProfile(InputProfile profile)
+        {
+            _profile = profile;
+            _useWasdMovement = (profile == InputProfile.SingleWasd || profile == InputProfile.LocalP1Wasd);
             CancelCharge();
+            ClearBuffer();
             BuildInputActions();
         }
 
         private void Awake()
         {
+            if (_profile == InputProfile.SingleArrowsFcOnline && _useWasdMovement)
+            {
+                _profile = InputProfile.SingleWasd;
+            }
             BuildInputActions();
         }
 
@@ -113,52 +144,116 @@ namespace StrikeEleven.Player
         private void BuildInputActions()
         {
             _actionMap?.Dispose();
-            _actionMap = new InputActionMap("StrikeElevenGameplay");
+            _actionMap = new InputActionMap($"StrikeElevenGameplay_{_profile}");
 
             _moveAction = _actionMap.AddAction("Move", InputActionType.Value);
-            if (_useWasdMovement)
+            switch (_profile)
             {
-                _moveAction.AddCompositeBinding("2DVector")
-                    .With("Up", "<Keyboard>/w")
-                    .With("Down", "<Keyboard>/s")
-                    .With("Left", "<Keyboard>/a")
-                    .With("Right", "<Keyboard>/d");
-                _moveAction.AddCompositeBinding("2DVector")
-                    .With("Up", "<Keyboard>/upArrow")
-                    .With("Down", "<Keyboard>/downArrow")
-                    .With("Left", "<Keyboard>/leftArrow")
-                    .With("Right", "<Keyboard>/rightArrow");
+                case InputProfile.SingleWasd:
+                    _moveAction.AddCompositeBinding("2DVector")
+                        .With("Up", "<Keyboard>/w")
+                        .With("Down", "<Keyboard>/s")
+                        .With("Left", "<Keyboard>/a")
+                        .With("Right", "<Keyboard>/d");
+                    _moveAction.AddCompositeBinding("2DVector")
+                        .With("Up", "<Keyboard>/upArrow")
+                        .With("Down", "<Keyboard>/downArrow")
+                        .With("Left", "<Keyboard>/leftArrow")
+                        .With("Right", "<Keyboard>/rightArrow");
 
-                _sprintAction = _actionMap.AddAction("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
-                _jockeyAction = _actionMap.AddAction("Jockey", InputActionType.Button, "<Keyboard>/o");
-                _switchOrRunAction = _actionMap.AddAction("SwitchOrRun", InputActionType.Button, "<Keyboard>/q");
-                _lobAction = _actionMap.AddAction("Lob", InputActionType.Button, "<Keyboard>/u");
-                _passAction = _actionMap.AddAction("Pass", InputActionType.Button, "<Keyboard>/j");
-                _throughAction = _actionMap.AddAction("Through", InputActionType.Button, "<Keyboard>/i");
-                _shootAction = _actionMap.AddAction("Shoot", InputActionType.Button, "<Keyboard>/k");
-                _finesseAction = _actionMap.AddAction("Finesse", InputActionType.Button, "<Keyboard>/l");
-                _powerShotAction = _actionMap.AddAction("PowerShot", InputActionType.Button, "<Keyboard>/h");
-            }
-            else
-            {
-                _moveAction.AddCompositeBinding("2DVector")
-                    .With("Up", "<Keyboard>/upArrow")
-                    .With("Down", "<Keyboard>/downArrow")
-                    .With("Left", "<Keyboard>/leftArrow")
-                    .With("Right", "<Keyboard>/rightArrow");
+                    _sprintAction = _actionMap.AddAction("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
+                    _jockeyAction = _actionMap.AddAction("Jockey", InputActionType.Button, "<Keyboard>/o");
+                    _switchOrRunAction = _actionMap.AddAction("SwitchOrRun", InputActionType.Button, "<Keyboard>/q");
+                    _lobAction = _actionMap.AddAction("Lob", InputActionType.Button, "<Keyboard>/u");
+                    _passAction = _actionMap.AddAction("Pass", InputActionType.Button, "<Keyboard>/j");
+                    _throughAction = _actionMap.AddAction("Through", InputActionType.Button, "<Keyboard>/i");
+                    _shootAction = _actionMap.AddAction("Shoot", InputActionType.Button, "<Keyboard>/k");
+                    _finesseAction = _actionMap.AddAction("Finesse", InputActionType.Button, "<Keyboard>/l");
+                    _powerShotAction = _actionMap.AddAction("PowerShot", InputActionType.Button, "<Keyboard>/h");
+                    break;
 
-                _sprintAction = _actionMap.AddAction("Sprint", InputActionType.Button);
-                _sprintAction.AddBinding("<Keyboard>/e");
-                _sprintAction.AddBinding("<Keyboard>/leftShift");
+                case InputProfile.LocalP1Wasd:
+                    _moveAction.AddCompositeBinding("2DVector")
+                        .With("Up", "<Keyboard>/w")
+                        .With("Down", "<Keyboard>/s")
+                        .With("Left", "<Keyboard>/a")
+                        .With("Right", "<Keyboard>/d");
 
-                _jockeyAction = _actionMap.AddAction("Jockey", InputActionType.Button, "<Keyboard>/c");
-                _switchOrRunAction = _actionMap.AddAction("SwitchOrRun", InputActionType.Button, "<Keyboard>/q");
-                _lobAction = _actionMap.AddAction("Lob", InputActionType.Button, "<Keyboard>/a");
-                _passAction = _actionMap.AddAction("Pass", InputActionType.Button, "<Keyboard>/s");
-                _throughAction = _actionMap.AddAction("Through", InputActionType.Button, "<Keyboard>/w");
-                _shootAction = _actionMap.AddAction("Shoot", InputActionType.Button, "<Keyboard>/d");
-                _finesseAction = _actionMap.AddAction("Finesse", InputActionType.Button, "<Keyboard>/z");
-                _powerShotAction = _actionMap.AddAction("PowerShot", InputActionType.Button, "<Keyboard>/f");
+                    _sprintAction = _actionMap.AddAction("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
+                    _jockeyAction = _actionMap.AddAction("Jockey", InputActionType.Button, "<Keyboard>/e");
+                    _switchOrRunAction = _actionMap.AddAction("SwitchOrRun", InputActionType.Button, "<Keyboard>/q");
+                    _lobAction = _actionMap.AddAction("Lob", InputActionType.Button, "<Keyboard>/t");
+                    _passAction = _actionMap.AddAction("Pass", InputActionType.Button, "<Keyboard>/f");
+                    _throughAction = _actionMap.AddAction("Through", InputActionType.Button, "<Keyboard>/r");
+                    _shootAction = _actionMap.AddAction("Shoot", InputActionType.Button, "<Keyboard>/g");
+                    _finesseAction = _actionMap.AddAction("Finesse", InputActionType.Button, "<Keyboard>/c");
+                    _powerShotAction = _actionMap.AddAction("PowerShot", InputActionType.Button, "<Keyboard>/v");
+                    break;
+
+                case InputProfile.LocalP2Arrows:
+                    _moveAction.AddCompositeBinding("2DVector")
+                        .With("Up", "<Keyboard>/upArrow")
+                        .With("Down", "<Keyboard>/downArrow")
+                        .With("Left", "<Keyboard>/leftArrow")
+                        .With("Right", "<Keyboard>/rightArrow");
+
+                    _sprintAction = _actionMap.AddAction("Sprint", InputActionType.Button);
+                    _sprintAction.AddBinding("<Keyboard>/rightShift");
+                    _sprintAction.AddBinding("<Keyboard>/numpad0");
+
+                    _jockeyAction = _actionMap.AddAction("Jockey", InputActionType.Button);
+                    _jockeyAction.AddBinding("<Keyboard>/m");
+                    _jockeyAction.AddBinding("<Keyboard>/numpad7");
+
+                    _switchOrRunAction = _actionMap.AddAction("SwitchOrRun", InputActionType.Button);
+                    _switchOrRunAction.AddBinding("<Keyboard>/o");
+                    _switchOrRunAction.AddBinding("<Keyboard>/numpad3");
+
+                    _lobAction = _actionMap.AddAction("Lob", InputActionType.Button);
+                    _lobAction.AddBinding("<Keyboard>/u");
+                    _lobAction.AddBinding("<Keyboard>/numpad4");
+
+                    _passAction = _actionMap.AddAction("Pass", InputActionType.Button);
+                    _passAction.AddBinding("<Keyboard>/j");
+                    _passAction.AddBinding("<Keyboard>/numpad1");
+
+                    _throughAction = _actionMap.AddAction("Through", InputActionType.Button);
+                    _throughAction.AddBinding("<Keyboard>/i");
+                    _throughAction.AddBinding("<Keyboard>/numpad5");
+
+                    _shootAction = _actionMap.AddAction("Shoot", InputActionType.Button);
+                    _shootAction.AddBinding("<Keyboard>/k");
+                    _shootAction.AddBinding("<Keyboard>/numpad2");
+
+                    _finesseAction = _actionMap.AddAction("Finesse", InputActionType.Button);
+                    _finesseAction.AddBinding("<Keyboard>/l");
+                    _finesseAction.AddBinding("<Keyboard>/numpad6");
+
+                    _powerShotAction = _actionMap.AddAction("PowerShot", InputActionType.Button);
+                    _powerShotAction.AddBinding("<Keyboard>/h");
+                    _powerShotAction.AddBinding("<Keyboard>/numpad8");
+                    break;
+
+                default: // InputProfile.SingleArrowsFcOnline
+                    _moveAction.AddCompositeBinding("2DVector")
+                        .With("Up", "<Keyboard>/upArrow")
+                        .With("Down", "<Keyboard>/downArrow")
+                        .With("Left", "<Keyboard>/leftArrow")
+                        .With("Right", "<Keyboard>/rightArrow");
+
+                    _sprintAction = _actionMap.AddAction("Sprint", InputActionType.Button);
+                    _sprintAction.AddBinding("<Keyboard>/e");
+                    _sprintAction.AddBinding("<Keyboard>/leftShift");
+
+                    _jockeyAction = _actionMap.AddAction("Jockey", InputActionType.Button, "<Keyboard>/c");
+                    _switchOrRunAction = _actionMap.AddAction("SwitchOrRun", InputActionType.Button, "<Keyboard>/q");
+                    _lobAction = _actionMap.AddAction("Lob", InputActionType.Button, "<Keyboard>/a");
+                    _passAction = _actionMap.AddAction("Pass", InputActionType.Button, "<Keyboard>/s");
+                    _throughAction = _actionMap.AddAction("Through", InputActionType.Button, "<Keyboard>/w");
+                    _shootAction = _actionMap.AddAction("Shoot", InputActionType.Button, "<Keyboard>/d");
+                    _finesseAction = _actionMap.AddAction("Finesse", InputActionType.Button, "<Keyboard>/z");
+                    _powerShotAction = _actionMap.AddAction("PowerShot", InputActionType.Button, "<Keyboard>/f");
+                    break;
             }
 
             _pauseAction = _actionMap.AddAction("Pause", InputActionType.Button, "<Keyboard>/escape");
@@ -166,7 +261,7 @@ namespace StrikeEleven.Player
             _skipReplayAction.AddBinding("<Keyboard>/space");
             _skipReplayAction.AddBinding("<Keyboard>/enter");
 
-            _actionMap.Enable();
+            if (isActiveAndEnabled) _actionMap.Enable();
         }
 
         public Vector2 ReadMoveInput() => _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
@@ -189,11 +284,35 @@ namespace StrikeEleven.Player
             _agent = agent;
         }
 
+        private Vector3 GetDefaultTeamForward()
+        {
+            if (_agent != null && _agent.Pitch != null)
+            {
+                return new Vector3(_agent.Pitch.GetAttackDirectionX(_agent.TeamSide), 0f, 0f);
+            }
+            return Vector3.right;
+        }
+
         public void OnActivated()
         {
             CancelCharge();
             float grace = _agent != null && _agent.Stats != null ? _agent.Stats.PostSwitchGraceSeconds : 0.15f;
             _switchGraceTimer = grace;
+            _lastSwitchFrame = Time.frameCount;
+
+            Vector2 liveMove = ReadMoveInput();
+            if (liveMove.sqrMagnitude > 0.04f)
+            {
+                _lastAimDir = new Vector3(liveMove.x, 0f, liveMove.y).normalized;
+            }
+            else if (_agent != null && _agent.transform.forward.sqrMagnitude > 0.04f)
+            {
+                _lastAimDir = new Vector3(_agent.transform.forward.x, 0f, _agent.transform.forward.z).normalized;
+            }
+            else
+            {
+                _lastAimDir = GetDefaultTeamForward();
+            }
         }
 
         public void OnDeactivated()
@@ -206,7 +325,8 @@ namespace StrikeEleven.Player
             CancelCharge();
             ClearBuffer();
             _switchGraceTimer = 0f;
-            _lastAimDir = Vector3.right;
+            _lastSwitchFrame = -1;
+            _lastAimDir = GetDefaultTeamForward();
             _hasExplicitMoveAim = false;
             _bufferedExplicitAim = false;
             _qUsedForLoft = false;
@@ -232,7 +352,10 @@ namespace StrikeEleven.Player
             bool sprintHeld = _sprintAction.IsPressed();
             bool jockeyHeld = _jockeyAction.IsPressed();
             bool hasBall = _agent.HasBall;
-            bool canOffenseInput = hasBall || IsLooseOrIncomingBallReachable();
+            bool canStrikeNow = hasBall || (_agent.Actions != null && _agent.Actions.CanStrikeBall);
+            bool isIncomingReceiver = _agent.Ball != null && _agent.Ball.IntendedReceiver == _agent;
+            bool canOffenseInput = hasBall || IsLooseOrIncomingBallReachable()
+                || (IsCharging && _agent.Ball != null && (_agent.Ball.CurrentOwner == null || _agent.Ball.CurrentOwner.TeamSide == _agent.TeamSide));
 
             Vector3 moveWorld = new Vector3(moveInput.x, 0f, moveInput.y);
             _hasExplicitMoveAim = moveWorld.sqrMagnitude > 0.04f;
@@ -265,17 +388,28 @@ namespace StrikeEleven.Player
                 _qUsedForLoft = false;
             }
 
-            if (!hasBall && _switchOrRunAction.WasPressedThisFrame() && _agent.Team != null)
+            // Off-ball switch: BOTH Q (SwitchOrRun) and S (Pass when not able to strike or receive) switch to closest teammate!
+            if (!hasBall && Time.frameCount != _lastSwitchFrame && _agent.Team != null)
             {
-                _agent.Team.SwitchToBestDefender(_agent);
-                return;
+                if (_switchOrRunAction.WasPressedThisFrame())
+                {
+                    _lastSwitchFrame = Time.frameCount;
+                    _agent.Team.SwitchToBestDefender(_agent);
+                    return;
+                }
+                if (_passAction.WasPressedThisFrame() && !canStrikeNow && !isIncomingReceiver)
+                {
+                    _lastSwitchFrame = Time.frameCount;
+                    _agent.Team.SwitchToBestDefender(_agent);
+                    return;
+                }
             }
 
             float jockeyMult = _agent.Ball != null && _agent.Ball.Config != null
                 ? _agent.Ball.Config.JockeySpeedMultiplier
                 : 0.72f;
-            Vector3 faceTarget = _agent.Ball != null ? _agent.Ball.Position : (_agent.transform.position + _lastAimDir);
-            _agent.Motor.SetJockey(jockeyHeld, faceTarget, jockeyMult);
+            // Strict human arrow facing: never auto-rotate player toward ball during jockey
+            _agent.Motor.SetJockey(jockeyHeld, _agent.transform.position + _lastAimDir, jockeyMult, faceTarget: false);
 
             // Auto-execute buffered 1-touch action as soon as ball enters striking range
             TryFlushBufferedAction();
@@ -381,34 +515,23 @@ namespace StrikeEleven.Player
                     Vector3 intercept = _agent.Ball.Position + _agent.Ball.Velocity * lead;
                     Vector3 toBall = intercept - _agent.transform.position;
                     toBall.y = 0f;
-                    if (toBall.sqrMagnitude > 0.06f)
+                    if (toBall.sqrMagnitude > 0.95f * 0.95f)
                     {
                         finalMove = toBall.normalized;
                     }
                 }
             }
-            _agent.Motor.SetMoveInput(finalMove, sprintHeld && !IsCharging, hasBall: _agent.HasBall);
+            _agent.Motor.SetMoveInput(finalMove, sprintHeld && !IsCharging, hasBall: _agent.HasBall, updateFacing: _hasExplicitMoveAim);
         }
 
         private void HandleDefenseInputs(Vector3 moveWorld, bool sprintHeld)
         {
-            Vector3 finalMove = moveWorld;
-
-            if (_passAction.IsPressed() && _agent.Ball != null)
-            {
-                Vector3 toBall = _agent.Ball.Position - _agent.transform.position;
-                toBall.y = 0f;
-                finalMove = toBall.magnitude > 1.6f
-                    ? Vector3.Lerp(moveWorld, toBall.normalized, 0.72f)
-                    : moveWorld * 0.5f;
-            }
-
             if (_switchGraceTimer <= 0f && _shootAction.WasPressedThisFrame())
             {
-                _agent.Actions.ExecuteStandingTackle(finalMove);
+                _agent.Actions.ExecuteStandingTackle(moveWorld);
             }
 
-            _agent.Motor.SetMoveInput(finalMove, sprintHeld, hasBall: false);
+            _agent.Motor.SetMoveInput(moveWorld, sprintHeld, hasBall: false, updateFacing: _hasExplicitMoveAim);
         }
 
         private bool IsChargeKeyReleased(ChargeAction action)

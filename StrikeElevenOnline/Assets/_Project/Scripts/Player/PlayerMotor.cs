@@ -24,11 +24,13 @@ namespace StrikeEleven.Player
         private float _stunTimer;
         private float _diveAnimTimer;
         private float _gaitPhase;
-        private float _yawVelRef;
+        private float _currentYawDeg;
         private float _currentBankRoll;
         private float _prevYawDeg;
         private bool _isSprintingNow;
+        private bool _updateFacingRequested = true;
         private bool _jockeyRequested;
+        private bool _jockeyFaceTargetEnabled;
         private Vector3 _jockeyFaceTarget;
         private float _jockeySpeedMult = 0.72f;
 
@@ -47,6 +49,8 @@ namespace StrikeEleven.Player
         private void Awake()
         {
             EnsureBodyConfigured();
+            _currentYawDeg = transform.eulerAngles.y;
+            _prevYawDeg = _currentYawDeg;
             if (_stats != null)
             {
                 _stamina = _stats.MaxStamina;
@@ -60,10 +64,13 @@ namespace StrikeEleven.Player
 
             _rb.useGravity = false;
             _rb.constraints = RigidbodyConstraints.FreezePositionY
-                            | RigidbodyConstraints.FreezeRotationX
-                            | RigidbodyConstraints.FreezeRotationZ;
+                            | RigidbodyConstraints.FreezeRotation;
             _rb.interpolation = RigidbodyInterpolation.Interpolate;
             _rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
+            if (Application.isPlaying && !_rb.isKinematic)
+            {
+                _rb.angularVelocity = Vector3.zero;
+            }
         }
 
         public void Configure(PlayerStatsSO stats, Transform visualRoot)
@@ -75,18 +82,20 @@ namespace StrikeEleven.Player
             _isExhausted = false;
         }
 
-        public void SetMoveInput(Vector3 worldDir, bool sprint, bool hasBall)
+        public void SetMoveInput(Vector3 worldDir, bool sprint, bool hasBall, bool updateFacing = true)
         {
             worldDir.y = 0f;
             _desiredDir = worldDir.sqrMagnitude > 1f ? worldDir.normalized : worldDir;
             _sprintRequested = sprint;
             _hasBallCarryPenalty = hasBall;
+            _updateFacingRequested = updateFacing;
         }
 
-        public void SetJockey(bool jockeying, Vector3 faceTargetPos, float speedMultiplier = 0.72f)
+        public void SetJockey(bool jockeying, Vector3 faceTargetPos, float speedMultiplier = 0.72f, bool faceTarget = false)
         {
             _jockeyRequested = jockeying;
             _jockeyFaceTarget = faceTargetPos;
+            _jockeyFaceTargetEnabled = faceTarget;
             _jockeySpeedMult = Mathf.Clamp(speedMultiplier, 0.35f, 1f);
         }
 
@@ -106,7 +115,10 @@ namespace StrikeEleven.Player
             _tackleDir = direction.normalized;
             _tackleTimer = _stats.TackleDuration;
             _tackleCooldownTimer = _stats.TackleCooldown;
-            _rb.MoveRotation(Quaternion.LookRotation(_tackleDir, Vector3.up));
+            _currentYawDeg = Mathf.Atan2(_tackleDir.x, _tackleDir.z) * Mathf.Rad2Deg;
+            _prevYawDeg = _currentYawDeg;
+            _rb.angularVelocity = Vector3.zero;
+            _rb.rotation = Quaternion.Euler(0f, _currentYawDeg, 0f);
             return true;
         }
 
@@ -150,11 +162,13 @@ namespace StrikeEleven.Player
             _stunTimer = 0f;
             _diveAnimTimer = 0f;
             _jockeyRequested = false;
+            _jockeyFaceTargetEnabled = false;
+            _updateFacingRequested = true;
             _isSprintingNow = false;
             _isExhausted = false;
-            _yawVelRef = 0f;
+            _currentYawDeg = worldRot.eulerAngles.y;
             _currentBankRoll = 0f;
-            _prevYawDeg = worldRot.eulerAngles.y;
+            _prevYawDeg = _currentYawDeg;
             _stamina = _stats != null ? _stats.MaxStamina : 100f;
 
             if (_visualRoot != null)
@@ -174,6 +188,7 @@ namespace StrikeEleven.Player
         {
             if (_stats == null || _rb == null || _rb.isKinematic) return;
             float dt = Time.fixedDeltaTime;
+            _rb.angularVelocity = Vector3.zero;
 
             if (_tackleCooldownTimer > 0f) _tackleCooldownTimer = Mathf.Max(0f, _tackleCooldownTimer - dt);
             if (_diveAnimTimer > 0f) _diveAnimTimer = Mathf.Max(0f, _diveAnimTimer - dt);
@@ -182,6 +197,7 @@ namespace StrikeEleven.Player
             {
                 _stunTimer = Mathf.Max(0f, _stunTimer - dt);
                 _rb.linearVelocity = Vector3.Lerp(_rb.linearVelocity, Vector3.zero, dt * 12f);
+                _rb.rotation = Quaternion.Euler(0f, _currentYawDeg, 0f);
                 return;
             }
 
@@ -190,6 +206,7 @@ namespace StrikeEleven.Player
                 _tackleTimer = Mathf.Max(0f, _tackleTimer - dt);
                 float fade = Mathf.Lerp(0.45f, 1f, _tackleTimer / Mathf.Max(0.01f, _stats.TackleDuration));
                 _rb.linearVelocity = _tackleDir * (_stats.TackleSpeed * fade);
+                _rb.rotation = Quaternion.Euler(0f, _currentYawDeg, 0f);
                 return;
             }
 
@@ -210,27 +227,31 @@ namespace StrikeEleven.Player
             _currentMoveVel = Vector3.MoveTowards(_currentMoveVel, targetVel, baseRate * 0.35f * dt);
             _rb.linearVelocity = _currentMoveVel;
 
-            Vector3 lookDir = _desiredDir;
-            if (_jockeyRequested)
+            Vector3 lookDir = Vector3.zero;
+            if (_updateFacingRequested && _desiredDir.sqrMagnitude > 0.04f)
+            {
+                lookDir = _desiredDir.normalized;
+            }
+            else if (_jockeyRequested && _jockeyFaceTargetEnabled)
             {
                 Vector3 toFace = _jockeyFaceTarget - _rb.position;
                 toFace.y = 0f;
                 if (toFace.sqrMagnitude > 0.04f) lookDir = toFace.normalized;
             }
 
-            float curYaw = _rb.rotation.eulerAngles.y;
-            float yawRate = Mathf.DeltaAngle(_prevYawDeg, curYaw) / Mathf.Max(0.005f, dt);
-            _prevYawDeg = curYaw;
-            float desiredBank = Mathf.Clamp(-yawRate * 0.045f * SpeedNormalized, -14f, 14f);
-            _currentBankRoll = Mathf.Lerp(_currentBankRoll, desiredBank, dt * 10f);
-
-            if (lookDir.sqrMagnitude > 0.02f)
+            if (lookDir.sqrMagnitude > 0.04f)
             {
                 float targetYaw = Mathf.Atan2(lookDir.x, lookDir.z) * Mathf.Rad2Deg;
-                float smoothTime = _jockeyRequested ? 0.07f : Mathf.Lerp(0.065f, 0.11f, SpeedNormalized);
-                float nextYaw = Mathf.SmoothDampAngle(curYaw, targetYaw, ref _yawVelRef, smoothTime, _stats.TurnSpeedDeg, dt);
-                _rb.MoveRotation(Quaternion.Euler(0f, nextYaw, 0f));
+                _currentYawDeg = Mathf.MoveTowardsAngle(_currentYawDeg, targetYaw, _stats.TurnSpeedDeg * dt);
             }
+
+            _rb.rotation = Quaternion.Euler(0f, _currentYawDeg, 0f);
+
+            float yawRate = Mathf.DeltaAngle(_prevYawDeg, _currentYawDeg) / Mathf.Max(0.005f, dt);
+            _prevYawDeg = _currentYawDeg;
+            float speedN = SpeedNormalized;
+            float desiredBank = speedN < 0.05f ? 0f : Mathf.Clamp(-yawRate * 0.045f * speedN, -14f, 14f);
+            _currentBankRoll = Mathf.Lerp(_currentBankRoll, desiredBank, dt * 10f);
         }
 
         private void UpdateStamina(float dt)

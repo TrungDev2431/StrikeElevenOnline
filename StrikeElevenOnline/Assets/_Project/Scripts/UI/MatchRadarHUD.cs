@@ -18,6 +18,7 @@ namespace StrikeEleven.UI
         [SerializeField] private RectTransform[] _homeDots;
         [SerializeField] private RectTransform[] _awayDots;
         [SerializeField] private RectTransform _activeHighlightDot;
+        [SerializeField] private RectTransform _activeHighlightDotP2;
         [SerializeField] private MatchManager _matchManager;
 
         private int _clientActiveAwayIdx = -1;
@@ -25,6 +26,11 @@ namespace StrikeEleven.UI
         private void Awake()
         {
             if (_matchManager == null) _matchManager = FindFirstObjectByType<MatchManager>();
+        }
+
+        public void ConfigurePhase13(RectTransform activeHighlightDotP2)
+        {
+            _activeHighlightDotP2 = activeHighlightDotP2;
         }
 
         public void SetClientActiveAwayIndex(int idx)
@@ -65,11 +71,21 @@ namespace StrikeEleven.UI
             }
 
             bool clientProxy = _matchManager != null && _matchManager.IsClientProxyMode;
-            UpdateTeamDots(_homeTeam, _homeDots, size, highlightActive: !clientProxy, highlightOverrideIdx: -1);
-            UpdateTeamDots(_awayTeam, _awayDots, size, highlightActive: clientProxy, highlightOverrideIdx: _clientActiveAwayIdx);
+            bool localTwoPlayer = _matchManager != null && _matchManager.IsLocalTwoPlayerMode;
+            if (localTwoPlayer)
+            {
+                UpdateTeamDots(_homeTeam, _homeDots, size, highlightActive: true, highlightOverrideIdx: -1, highlightDot: _activeHighlightDot);
+                UpdateTeamDots(_awayTeam, _awayDots, size, highlightActive: true, highlightOverrideIdx: -1, highlightDot: _activeHighlightDotP2);
+            }
+            else
+            {
+                if (_activeHighlightDotP2 != null) _activeHighlightDotP2.gameObject.SetActive(false);
+                UpdateTeamDots(_homeTeam, _homeDots, size, highlightActive: !clientProxy, highlightOverrideIdx: -1, highlightDot: _activeHighlightDot);
+                UpdateTeamDots(_awayTeam, _awayDots, size, highlightActive: clientProxy, highlightOverrideIdx: _clientActiveAwayIdx, highlightDot: _activeHighlightDot);
+            }
         }
 
-        private void UpdateTeamDots(TeamManager team, RectTransform[] dots, Vector2 size, bool highlightActive, int highlightOverrideIdx)
+        private void UpdateTeamDots(TeamManager team, RectTransform[] dots, Vector2 size, bool highlightActive, int highlightOverrideIdx, RectTransform highlightDot)
         {
             if (team == null || dots == null) return;
             var players = team.Players;
@@ -85,10 +101,10 @@ namespace StrikeEleven.UI
                 dots[i].anchoredPosition = pos;
 
                 bool isHighlighted = highlightOverrideIdx >= 0 ? (i == highlightOverrideIdx) : (p == team.ActivePlayer);
-                if (highlightActive && _activeHighlightDot != null && isHighlighted)
+                if (highlightActive && highlightDot != null && isHighlighted)
                 {
-                    _activeHighlightDot.gameObject.SetActive(true);
-                    _activeHighlightDot.anchoredPosition = pos;
+                    highlightDot.gameObject.SetActive(true);
+                    highlightDot.anchoredPosition = pos;
                 }
             }
         }

@@ -73,7 +73,8 @@ namespace StrikeEleven.Player
             float dist = 12f;
             if (target != null)
             {
-                Vector3 toTarget = target.transform.position - transform.position;
+                Vector3 origin = _ball != null ? _ball.Position : transform.position;
+                Vector3 toTarget = target.transform.position - origin;
                 toTarget.y = 0f;
                 dist = toTarget.magnitude;
                 dir = toTarget.sqrMagnitude > 0.001f ? toTarget.normalized : aimDirection;
@@ -88,7 +89,7 @@ namespace StrikeEleven.Player
             float maxSpd = _ballConfig.MaxPassSpeed;
             float speed = Mathf.Lerp(minSpd, maxSpd, Mathf.Clamp01(p * 0.7f + Mathf.InverseLerp(4f, 24f, dist) * 0.3f));
 
-            Vector3 vel = dir * speed + Vector3.up * 0.35f;
+            Vector3 vel = dir * speed + Vector3.up * 0.08f;
             _ball.Kick(_agent, vel, Vector3.zero, KickType.GroundPass, p, target);
             _agent.TriggerKickAnim(KickType.GroundPass);
 
@@ -398,10 +399,10 @@ namespace StrikeEleven.Player
 
                 Vector3 dir = toMate / dist;
                 float align = Vector3.Dot(aimDir, dir);
-                if (align < -0.15f) continue;
+                if (align < 0.22f) continue;
 
-                float score = align * 55f;
-                score -= Mathf.Abs(dist - (isThroughBall ? 14f : 10f)) * 1.1f;
+                float score = align * 68f;
+                score -= Mathf.Abs(dist - (isThroughBall ? 14f : 10f)) * 1.0f;
 
                 if (isThroughBall)
                 {

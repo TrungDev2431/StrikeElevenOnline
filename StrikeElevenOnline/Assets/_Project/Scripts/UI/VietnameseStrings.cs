@@ -18,10 +18,13 @@ namespace StrikeEleven.UI
 
         public const string GameTitle = "STRIKE ELEVEN ONLINE";
         public const string PlayVsAi = "CHƠI VỚI MÁY (5v5)";
+        public const string PlayLocal2P = "ĐẤU 2 NGƯỜI (1 BÀN PHÍM)";
         public const string OpenOnline = "ĐẤU ONLINE 1v1";
         public const string GuideButton = "HƯỚNG DẪN & PHÍM TẮT";
         public const string ControlsArrows = "ĐIỀU KHIỂN: MŨI TÊN";
         public const string ControlsWasd = "ĐIỀU KHIỂN: WASD";
+        public const string ControlsLocal2P = "2 NGƯỜI: P1 WASD • P2 MŨI TÊN";
+        public const string TitleQuickHint = "1P: Mũi tên + S (Chuyền/Đổi)  |  2P: P1 WASD + F/G  •  P2 Mũi tên + J/K";
         public const string SoundOn = "ÂM THANH: BẬT";
         public const string SoundOff = "ÂM THANH: TẮT";
         public const string Quit = "THOÁT GAME";
@@ -50,6 +53,8 @@ namespace StrikeEleven.UI
         public const string CrowdVolumeLabel = "ÂM LƯỢNG KHÁN ĐÀI";
 
         public const string StaminaLabel = "THỂ LỰC";
+        public const string StaminaLabelP1 = "THỂ LỰC P1";
+        public const string StaminaLabelP2 = "THỂ LỰC P2";
         public const string KickOff = "GIAO BÓNG!";
         public const string GoalHome = "VÀO!!! ĐỘI XANH GHI BÀN!";
         public const string GoalAway = "VÀO!!! ĐỘI ĐỎ GHI BÀN!";
@@ -90,18 +95,60 @@ namespace StrikeEleven.UI
         public static string FormatFullTimeStats(int homeShots, int awayShots, int trophies)
             => $"Cú sút: {homeShots} - {awayShots}  |  Tổng Cúp: {trophies}";
 
+        public static string GetLocalTwoPlayerHint()
+        {
+            return "P1 (Xanh): [WASD] Chạy | [F] Chuyền/Đổi | [G] Sút/Xoạc | [V+G] FD | [C+G] ZD\n" +
+                   "P2 (Đỏ): [Mũi tên] Chạy | [J/N1] Chuyền/Đổi | [K/N2] Sút/Xoạc | [H+K] FD | [L+K] ZD";
+        }
+
         public static string GetContextualHint(bool hasBall, bool inAttackingThird, bool useWasd)
         {
             if (useWasd)
             {
-                if (!hasBall) return "Không bóng: [Q] Đổi người  |  [K] Xoạc bóng  |  [J] Áp sát\n[O] Kèm người (Jockey)  |  [ESC] Tạm dừng";
+                if (!hasBall) return "Không bóng: [J / Q] Đổi người  |  [K] Xoạc bóng\n[O] Kèm người (Jockey)  |  [ESC] Tạm dừng";
                 if (inAttackingThird) return "Dứt điểm: [H+K] Sút mạnh FD  |  [L+K] Cứa lòng ZD\n[K+K] Sút sệt DD  |  [K] Sút thường  |  [I] Chọc khe";
                 return "Cầm bóng: [J] Chuyền sệt  |  [I] Chọc khe  |  [U] Tạt bổng\n[Q] Gọi đồng đội chạy chỗ  |  Nhấp đúp [Shift] Đẩy bóng dài";
             }
 
-            if (!hasBall) return "Không bóng: [Q] Đổi người  |  [D] Xoạc bóng  |  [S] Áp sát\n[C] Kèm người (Jockey)  |  [ESC] Tạm dừng";
+            if (!hasBall) return "Không bóng: [S / Q] Đổi người  |  [D] Xoạc bóng\n[C] Kèm người (Jockey)  |  [ESC] Tạm dừng";
             if (inAttackingThird) return "Dứt điểm: [F+D] Sút mạnh FD  |  [Z+D] Cứa lòng ZD\n[D+D] Sút sệt DD  |  [D] Sút thường  |  [W] Chọc khe";
             return "Cầm bóng: [S] Chuyền sệt  |  [W] Chọc khe  |  [A] Tạt bổng\n[Q] Gọi đồng đội chạy chỗ  |  Nhấp đúp [E] Đẩy bóng dài";
+        }
+
+        public static void GetGuideColumns(bool useWasd, bool isLocalTwoPlayer, out string col1, out string col2, out string col3)
+        {
+            if (!isLocalTwoPlayer)
+            {
+                GetGuideColumns(useWasd, out col1, out col2, out col3);
+                return;
+            }
+
+            col1 = "<b>P1 — ĐỘI XANH (BÊN TRÁI)</b>\n" +
+                   "• WASD: Di chuyển & rê bóng\n" +
+                   "• LShift: Chạy nhanh / Đẩy dài\n" +
+                   "• E: Kèm người (Jockey)\n" +
+                   "• F: Chuyền sệt / Đổi người\n" +
+                   "• R: Chọc khe sệt đón đầu\n" +
+                   "• T: Tạt bóng / Chuyền bổng\n" +
+                   "• G: Sút thường / Xoạc bóng\n" +
+                   "• Q: Gọi đồng đội chạy chỗ";
+            col2 = "<b>P2 — ĐỘI ĐỎ (BÊN PHẢI)</b>\n" +
+                   "• Mũi tên: Di chuyển & rê bóng\n" +
+                   "• RShift / Numpad 0: Chạy nhanh\n" +
+                   "• M / Numpad 7: Kèm người\n" +
+                   "• J / Numpad 1: Chuyền / Đổi người\n" +
+                   "• I / Numpad 5: Chọc khe sệt\n" +
+                   "• U / Numpad 4: Tạt bóng / Lob\n" +
+                   "• K / Numpad 2: Sút / Xoạc bóng\n" +
+                   "• O / Numpad 3: Gọi chạy chỗ";
+            col3 = "<b>KỸ NĂNG SÚT 2 NGƯỜI & CHUNG</b>\n" +
+                   "• <b>FD (Sút mạnh)</b>: P1 [V+G] | P2 [H+K]\n" +
+                   "• <b>ZD (Cứa lòng)</b>: P1 [C+G] | P2 [L+K]\n" +
+                   "• <b>DD (Sút sệt)</b>: P1 [G+G] | P2 [K+K]\n" +
+                   "• <b>Chọc khe bổng</b>: P1 [Q+R] | P2 [O+I]\n" +
+                   "• Nhấp đúp chạy nhanh để Knock-On\n" +
+                   "• ESC: Tạm dừng / Cài đặt\n" +
+                   "• Space: Bỏ qua Replay / Lễ trao cúp";
         }
 
         public static void GetGuideColumns(bool useWasd, out string col1, out string col2, out string col3)
@@ -118,10 +165,10 @@ namespace StrikeEleven.UI
                        "• U: Tạt bóng / Chuyền bổng\n" +
                        "• Q: Gọi đồng đội chạy chỗ";
                 col2 = "<b>PHÒNG NGỰ (KHÔNG BÓNG)</b>\n" +
-                       "• Q: Đổi sang người gần bóng\n" +
-                       "• J (Giữ): Tự áp sát bóng\n" +
+                       "• J / Q: Đổi sang người gần bóng\n" +
                        "• O (Giữ): Kèm người (Jockey)\n" +
                        "• K: Xoạc / Tranh cướp bóng\n" +
+                       "• Chỉ quay mặt theo hướng phím\n" +
                        "• ESC: Tạm dừng / Cài đặt\n" +
                        "• Space / Enter: Bỏ qua Replay\n" +
                        "  hoặc bỏ qua Lễ trao cúp";
@@ -148,10 +195,10 @@ namespace StrikeEleven.UI
                        "• A: Tạt bóng / Chuyền bổng\n" +
                        "• Q: Gọi đồng đội chạy chỗ";
                 col2 = "<b>PHÒNG NGỰ (KHÔNG BÓNG)</b>\n" +
-                       "• Q: Đổi sang người gần bóng\n" +
-                       "• S (Giữ): Tự áp sát bóng\n" +
+                       "• S / Q: Đổi sang người gần bóng\n" +
                        "• C (Giữ): Kèm người (Jockey)\n" +
                        "• D: Xoạc / Tranh cướp bóng\n" +
+                       "• Chỉ quay mặt theo hướng mũi tên\n" +
                        "• ESC: Tạm dừng / Cài đặt\n" +
                        "• Space / Enter: Bỏ qua Replay\n" +
                        "  hoặc bỏ qua Lễ trao cúp";

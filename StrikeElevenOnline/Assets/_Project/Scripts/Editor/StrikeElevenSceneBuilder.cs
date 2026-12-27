@@ -147,8 +147,8 @@ namespace StrikeEleven.Editor
             ballCfg.TouchStrideInterval = 0.26f;
             ballCfg.SoftControlMaxDistance = 1.35f;
             ballCfg.KnockOnMaxDistance = 2.65f;
-            ballCfg.FirstTouchDamping = 0.42f;
-            ballCfg.KickImmunitySeconds = 0.30f;
+            ballCfg.FirstTouchDamping = 0.22f;
+            ballCfg.KickImmunitySeconds = 0.35f;
             ballCfg.MinPassSpeed = 13.0f;
             ballCfg.MaxPassSpeed = 23.0f;
             ballCfg.MinThroughSpeed = 14.5f;
@@ -198,6 +198,7 @@ namespace StrikeEleven.Editor
             var matRoofMetal = CreateOrLoadUrpMat("Mat_RoofMetal", Palette.GoalPost, 0.48f);
             var matShadow = CreateOrLoadUrpTransparentMat("Mat_ShadowBlob", Palette.ShadowBlob, null, Vector2.one);
             var matRing = CreateOrLoadUnlitTransparentMat("Mat_ActiveRing", Palette.ActiveRing * 1.15f, ringTex);
+            var matRingAway = CreateOrLoadUnlitTransparentMat("Mat_ActiveRingAway", new Color(1f, 0.34f, 0.28f, 1f), ringTex);
             var matRunBadge = CreateOrLoadUrpMat("Mat_RunBadge", Palette.RunIndicator, 0.2f, emission: true);
             var matSkin = CreateOrLoadUrpMat("Mat_Skin", Palette.SkinTone, 0.18f);
             var matHair = CreateOrLoadUrpMat("Mat_Hair", Palette.DarkHair, 0.14f);
@@ -226,6 +227,7 @@ namespace StrikeEleven.Editor
 
             var matShockwave = CreateOrLoadUnlitTransparentMat("Mat_KickShockwave", new Color(1f, 0.45f, 0.08f, 0.96f), whiteRingTex);
             var matPassTarget = CreateOrLoadUnlitTransparentMat("Mat_PassTargetRing", Palette.AccentGold, whiteRingTex);
+            var matPassTargetP2 = CreateOrLoadUnlitTransparentMat("Mat_PassTargetRingP2", new Color(1f, 0.44f, 0.34f, 0.95f), whiteRingTex);
 
             VolumeProfile postProfile = CreateOrLoadPostProfile(RootPath + "/Materials/MatchPostProfile.asset");
             Sprite fillSprite = CreateOrLoadWhiteFillSprite(RootPath + "/Materials/UI_WhiteFill.png");
@@ -259,6 +261,7 @@ namespace StrikeEleven.Editor
             ParticleSystem kickBurst = BuildKickImpactBurst(systemsRoot.transform, sparkTex);
             Transform kickShockwave = BuildGroundEffectRing(systemsRoot.transform, "KickShockwaveRing", matShockwave, 1.0f);
             Transform passTargetRing = BuildGroundEffectRing(systemsRoot.transform, "PassTargetRing", matPassTarget, 1.75f);
+            Transform passTargetRingP2 = BuildGroundEffectRing(systemsRoot.transform, "PassTargetRingP2", matPassTargetP2, 1.75f);
 
             BuildGoal(pitch, TeamSide.Home, matPost, matNet, pmNet, matchManager, goalMeshes);
             BuildGoal(pitch, TeamSide.Away, matPost, matNet, pmNet, matchManager, goalMeshes);
@@ -267,6 +270,11 @@ namespace StrikeEleven.Editor
 
             var inputBrain = new GameObject("PlayerInputBrain").AddComponent<PlayerInputBrain>();
             inputBrain.transform.SetParent(systemsRoot.transform);
+
+            var awayLocalInputBrain = new GameObject("Player2InputBrain").AddComponent<PlayerInputBrain>();
+            awayLocalInputBrain.transform.SetParent(systemsRoot.transform);
+            awayLocalInputBrain.SetInputProfile(PlayerInputBrain.InputProfile.LocalP2Arrows);
+            awayLocalInputBrain.enabled = false;
 
             var homeTeam = new GameObject("Team_Home").AddComponent<TeamManager>();
             homeTeam.transform.SetParent(systemsRoot.transform);
@@ -277,12 +285,12 @@ namespace StrikeEleven.Editor
             awayTeam.Initialize(TeamSide.Away, false, homeTeam, ball, pitch, stats, null);
 
             homeTeam.RegisterPlayers(SpawnSquad(TeamSide.Home, homeTeam, awayTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matEyes, matRing, matRunBadge, playerMeshes, pmPlayer));
-            awayTeam.RegisterPlayers(SpawnSquad(TeamSide.Away, awayTeam, homeTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matEyes, matRing, matRunBadge, playerMeshes, pmPlayer));
+            awayTeam.RegisterPlayers(SpawnSquad(TeamSide.Away, awayTeam, homeTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matEyes, matRingAway, matRunBadge, playerMeshes, pmPlayer));
 
             SaveReusablePrefabs(ball.gameObject, homeTeam, awayTeam);
 
             replayRecorder.Configure(ball, homeTeam, awayTeam);
-            CinemachineCamera broadcastVcam = BuildBroadcastCamera(ball.transform, homeTeam, pitch, skyboxMat != null);
+            CinemachineCamera broadcastVcam = BuildBroadcastCamera(ball.transform, homeTeam, pitch, skyboxMat != null, out BroadcastCameraTarget cameraTarget);
             TrophyCeremonyController ceremony = BuildTrophyCeremony(systemsRoot.transform, trophyMeshes, podiumMeshes, matGold, matMarble, matStage, matBannerBlue, matConfetti);
 
             MatchHUD hud = BuildHud(matchManager, ball, homeTeam, awayTeam, pitch, fillSprite, viFont);
@@ -293,6 +301,7 @@ namespace StrikeEleven.Editor
                 impulseSource, confetti, audioSource, crowd, replayRecorder, startAtTitleMenu: true, crowdSource: crowdAudioSource);
             matchManager.ConfigurePhase10(ceremony, broadcastVcam);
             matchManager.ConfigurePhase12(kickBurst, kickShockwave, passTargetRing);
+            matchManager.ConfigurePhase13(awayLocalInputBrain, passTargetRingP2, cameraTarget);
 
             var netSessionGo = new GameObject("NetworkSession");
             var utp = netSessionGo.AddComponent<UnityTransport>();
@@ -316,6 +325,8 @@ namespace StrikeEleven.Editor
             EditorUtility.SetDirty(utp);
             EditorUtility.SetDirty(netMgr);
             EditorUtility.SetDirty(remoteAwayBrain);
+            EditorUtility.SetDirty(awayLocalInputBrain);
+            EditorUtility.SetDirty(cameraTarget);
             EditorUtility.SetDirty(sessionController);
             EditorUtility.SetDirty(netObj);
             EditorUtility.SetDirty(bridge);
@@ -711,7 +722,7 @@ namespace StrikeEleven.Editor
                         }
                     }
 
-                    tex.SetPixel(x, y, new Color(Palette.ActiveRing.r, Palette.ActiveRing.g, Palette.ActiveRing.b, alpha));
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
                 }
             }
             tex.Apply();
@@ -1854,7 +1865,7 @@ namespace StrikeEleven.Editor
             return go;
         }
 
-        private static CinemachineCamera BuildBroadcastCamera(Transform ballTransform, TeamManager homeTeam, PitchConfigSO pitch, bool useSkybox)
+        private static CinemachineCamera BuildBroadcastCamera(Transform ballTransform, TeamManager homeTeam, PitchConfigSO pitch, bool useSkybox, out BroadcastCameraTarget cameraTarget)
         {
             var mainCamGo = new GameObject("Main Camera");
             mainCamGo.tag = "MainCamera";
@@ -1869,6 +1880,7 @@ namespace StrikeEleven.Editor
 
             var proxy = new GameObject("CameraTargetProxy").AddComponent<BroadcastCameraTarget>();
             proxy.ConfigureWithTeam(ballTransform, homeTeam, pitch);
+            cameraTarget = proxy;
 
             var vcamGo = new GameObject("CM_BroadcastCamera");
             var vcam = vcamGo.AddComponent<CinemachineCamera>();
@@ -2010,6 +2022,11 @@ namespace StrikeEleven.Editor
             stLabel.rectTransform.anchorMin = Vector2.zero;
             stLabel.rectTransform.anchorMax = Vector2.zero;
 
+            var p2StaminaRoot = CreatePanel(gameplayHudRoot.transform, "StaminaBarP2Root", new Vector2(1f, 1f), new Vector2(-180f, -48f), new Vector2(280f, 24f), Palette.HudPanel);
+            var p2StaminaFill = CreateFillBar(p2StaminaRoot.transform, "StaminaFillP2", fillSprite, new Color(1f, 0.34f, 0.28f, 1f));
+            var stLabelP2 = CreateText(p2StaminaRoot.transform, "StaminaLabelP2", VietnameseStrings.StaminaLabelP2, 16, Palette.HudText, new Vector2(0f, 24f), new Vector2(180f, 22f), font);
+            p2StaminaRoot.SetActive(false);
+
             var hintBg = CreatePanel(gameplayHudRoot.transform, "ControlsHint", new Vector2(1f, 0f), new Vector2(-360f, 48f), new Vector2(680f, 62f), Palette.HudPanel);
             var hintText = CreateText(hintBg.transform, "HintText", VietnameseStrings.GetContextualHint(true, false, false), 15, Palette.HudText, Vector2.zero, new Vector2(652f, 54f), font);
 
@@ -2018,6 +2035,8 @@ namespace StrikeEleven.Editor
             var radarPitch = CreatePanel(radarBg.transform, "RadarPitch", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(226f, 136f), Palette.TurfDark).GetComponent<RectTransform>();
             CreatePanel(radarPitch, "RadarMidLine", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(2f, 136f), Palette.ChalkWhite);
             var activeDot = CreatePanel(radarPitch, "ActiveHighlight", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(15f, 15f), Palette.ActiveRing).GetComponent<RectTransform>();
+            var activeDotP2 = CreatePanel(radarPitch, "ActiveHighlightP2", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(15f, 15f), new Color(1f, 0.34f, 0.28f, 1f)).GetComponent<RectTransform>();
+            activeDotP2.gameObject.SetActive(false);
             var homeDots = new RectTransform[5];
             var awayDots = new RectTransform[5];
             for (int i = 0; i < 5; i++)
@@ -2028,6 +2047,7 @@ namespace StrikeEleven.Editor
             var ballDot = CreatePanel(radarPitch, "BallDot", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(8f, 8f), Palette.AccentGold).GetComponent<RectTransform>();
             var radarHud = radarBg.AddComponent<MatchRadarHUD>();
             radarHud.Configure(radarPitch, ball, home, away, pitch, ballDot, homeDots, awayDots, activeDot);
+            radarHud.ConfigurePhase13(activeDotP2);
             EditorUtility.SetDirty(radarHud);
 
             var pwBg = CreatePanel(gameplayHudRoot.transform, "PowerBarBg", new Vector2(0.5f, 0f), new Vector2(0f, 182f), new Vector2(360f, 26f), Palette.HudPanel);
@@ -2039,6 +2059,10 @@ namespace StrikeEleven.Editor
             var overheadBg = CreatePanel(gameplayHudRoot.transform, "OverheadPowerBar", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(84f, 12f), Palette.HudPanel);
             var overheadFill = CreateFillBar(overheadBg.transform, "OverheadPowerFill", fillSprite, Palette.PowerLow);
             overheadBg.SetActive(false);
+
+            var overheadBgP2 = CreatePanel(gameplayHudRoot.transform, "OverheadPowerBarP2", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(84f, 12f), Palette.HudPanel);
+            var overheadFillP2 = CreateFillBar(overheadBgP2.transform, "OverheadPowerFillP2", fillSprite, new Color(1f, 0.34f, 0.28f, 1f));
+            overheadBgP2.SetActive(false);
 
             var finesse = CreateText(gameplayHudRoot.transform, "FinesseBadge", VietnameseStrings.SkillFinesse, 20, Palette.AccentGold, new Vector2(0f, -310f), new Vector2(340f, 34f), font);
             finesse.gameObject.SetActive(false);
@@ -2066,16 +2090,18 @@ namespace StrikeEleven.Editor
             ftPanel.SetActive(false);
 
             // Title Menu Overlay (Vietnamese)
-            var titlePanel = CreatePanel(canvasGo.transform, "TitleMenuPanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 610f), Palette.HudPanel);
-            CreateText(titlePanel.transform, "GameTitle", VietnameseStrings.GameTitle, 46, Palette.AccentGold, new Vector2(0f, 228f), new Vector2(760f, 68f), font);
-            var careerTxt = CreateText(titlePanel.transform, "CareerStatsText", VietnameseStrings.FormatCareer(null), 20, Palette.ActiveRing, new Vector2(0f, 168f), new Vector2(740f, 36f), font);
-            var playBtn = CreateButton(titlePanel.transform, "PlayVsAiButton", VietnameseStrings.PlayVsAi, new Vector2(0f, 96f), new Vector2(420f, 58f), Palette.HomePrimary, 24, font);
-            var onlineBtn = CreateButton(titlePanel.transform, "Online1v1Button", VietnameseStrings.OpenOnline, new Vector2(0f, 24f), new Vector2(420f, 58f), Palette.AwayPrimary, 22, font);
-            var titleGuideBtn = CreateButton(titlePanel.transform, "TitleGuideButton", VietnameseStrings.GuideButton, new Vector2(0f, -46f), new Vector2(420f, 52f), Palette.AccentGold, 20, font);
+            var titlePanel = CreatePanel(canvasGo.transform, "TitleMenuPanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 640f), Palette.HudPanel);
+            CreateText(titlePanel.transform, "GameTitle", VietnameseStrings.GameTitle, 46, Palette.AccentGold, new Vector2(0f, 252f), new Vector2(760f, 68f), font);
+            var careerTxt = CreateText(titlePanel.transform, "CareerStatsText", VietnameseStrings.FormatCareer(null), 20, Palette.ActiveRing, new Vector2(0f, 196f), new Vector2(740f, 36f), font);
+            var playBtn = CreateButton(titlePanel.transform, "PlayVsAiButton", VietnameseStrings.PlayVsAi, new Vector2(0f, 128f), new Vector2(440f, 54f), Palette.HomePrimary, 23, font);
+            var playLocal2PBtn = CreateButton(titlePanel.transform, "PlayLocal2PButton", VietnameseStrings.PlayLocal2P, new Vector2(0f, 62f), new Vector2(440f, 54f), new Color(0.08f, 0.62f, 0.48f, 1f), 21, font);
+            var onlineBtn = CreateButton(titlePanel.transform, "Online1v1Button", VietnameseStrings.OpenOnline, new Vector2(0f, -4f), new Vector2(440f, 54f), Palette.AwayPrimary, 21, font);
+            var titleGuideBtn = CreateButton(titlePanel.transform, "TitleGuideButton", VietnameseStrings.GuideButton, new Vector2(0f, -68f), new Vector2(440f, 48f), Palette.AccentGold, 20, font);
             titleGuideBtn.GetComponentInChildren<TextMeshProUGUI>().color = Palette.DarkHair;
-            var titleControlsBtn = CreateButton(titlePanel.transform, "TitleControlsButton", VietnameseStrings.ControlsArrows, new Vector2(0f, -112f), new Vector2(420f, 48f), Palette.HudBorder, 18, font);
-            var titleMuteBtn = CreateButton(titlePanel.transform, "TitleMuteButton", VietnameseStrings.SoundOn, new Vector2(-110f, -176f), new Vector2(200f, 48f), Palette.HudBorder, 18, font);
-            var quitBtn = CreateButton(titlePanel.transform, "QuitButton", VietnameseStrings.Quit, new Vector2(110f, -176f), new Vector2(200f, 48f), Palette.HudBorder, 18, font);
+            var titleControlsBtn = CreateButton(titlePanel.transform, "TitleControlsButton", VietnameseStrings.ControlsArrows, new Vector2(0f, -128f), new Vector2(440f, 46f), Palette.HudBorder, 18, font);
+            var titleMuteBtn = CreateButton(titlePanel.transform, "TitleMuteButton", VietnameseStrings.SoundOn, new Vector2(-115f, -190f), new Vector2(210f, 46f), Palette.HudBorder, 18, font);
+            var quitBtn = CreateButton(titlePanel.transform, "QuitButton", VietnameseStrings.Quit, new Vector2(115f, -190f), new Vector2(210f, 46f), Palette.HudBorder, 18, font);
+            CreateText(titlePanel.transform, "TitleQuickHint", VietnameseStrings.TitleQuickHint, 15, Palette.ActiveRing, new Vector2(0f, -256f), new Vector2(760f, 34f), font);
 
             // Online Sub-panel (Vietnamese)
             var onlinePanel = CreatePanel(titlePanel.transform, "OnlinePanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720f, 440f), Palette.HudPanel);
@@ -2148,6 +2174,13 @@ namespace StrikeEleven.Editor
             var shotCalloutTxt = CreateText(gameplayHudRoot.transform, "ShotCalloutText", "", 36, Palette.AccentGold, new Vector2(0f, 230f), new Vector2(760f, 64f), font);
             shotCalloutTxt.gameObject.SetActive(false);
             hud.WirePhase12Extras(shotCalloutTxt);
+            hud.WirePhase13Extras(
+                playLocal2PBtn,
+                p2StaminaRoot,
+                p2StaminaFill,
+                stLabel,
+                overheadBgP2.GetComponent<RectTransform>(),
+                overheadFillP2);
             return hud;
         }
 

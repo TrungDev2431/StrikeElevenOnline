@@ -85,6 +85,14 @@ namespace StrikeEleven.UI
         [Header("Phase 12 Shot Skill Callout")]
         [SerializeField] private TextMeshProUGUI _shotCalloutText;
 
+        [Header("Phase 13 Local 2P Mode")]
+        [SerializeField] private Button _playLocal2PButton;
+        [SerializeField] private GameObject _p2StaminaRoot;
+        [SerializeField] private Image _p2StaminaFill;
+        [SerializeField] private TextMeshProUGUI _staminaP1Label;
+        [SerializeField] private RectTransform _overheadPowerRootP2;
+        [SerializeField] private Image _overheadPowerFillP2;
+
         [SerializeField] private MatchManager _matchManager;
         private Canvas _parentCanvas;
         private RectTransform _canvasRect;
@@ -96,6 +104,7 @@ namespace StrikeEleven.UI
         private int _lastAwayScore = -1;
         private int _lastClockSec = -1;
         private bool _lastUseWasd;
+        private bool _isLocalTwoPlayer;
         private int _lastHintKey = -1;
 
         public GameObject GameplayHudRoot => _gameplayHudRoot;
@@ -106,6 +115,8 @@ namespace StrikeEleven.UI
         public Button GuideCloseButton => _guideCloseButton;
         public GameObject CeremonyBannerRoot => _ceremonyBannerRoot;
         public TextMeshProUGUI ShotCalloutText => _shotCalloutText;
+        public Button PlayLocal2PButton => _playLocal2PButton;
+        public GameObject P2StaminaRoot => _p2StaminaRoot;
 
         public GameObject TitlePanel => _titlePanel;
         public GameObject PausePanel => _pausePanel;
@@ -252,6 +263,22 @@ namespace StrikeEleven.UI
             _shotCalloutText = shotCalloutText;
         }
 
+        public void WirePhase13Extras(
+            Button playLocal2PButton,
+            GameObject p2StaminaRoot,
+            Image p2StaminaFill,
+            TextMeshProUGUI staminaP1Label,
+            RectTransform overheadPowerRootP2,
+            Image overheadPowerFillP2)
+        {
+            _playLocal2PButton = playLocal2PButton;
+            _p2StaminaRoot = p2StaminaRoot;
+            _p2StaminaFill = p2StaminaFill;
+            _staminaP1Label = staminaP1Label;
+            _overheadPowerRootP2 = overheadPowerRootP2;
+            _overheadPowerFillP2 = overheadPowerFillP2;
+        }
+
         public void ShowShotCallout(string text, Color color, float duration = 1.05f)
         {
             if (_shotCalloutText == null || string.IsNullOrEmpty(text)) return;
@@ -320,6 +347,7 @@ namespace StrikeEleven.UI
             BindButton(_rematchButton, () => _matchManager?.Rematch());
             BindButton(_fullTimeMainMenuButton, () => _matchManager?.OpenMainMenu());
             BindButton(_playVsAiButton, () => _matchManager?.StartNewMatch());
+            BindButton(_playLocal2PButton, () => _matchManager?.StartLocalTwoPlayerMatch());
             BindButton(_openOnlineButton, ShowOnlinePanel);
             BindButton(_onlineBackButton, HideOnlinePanel);
             BindButton(_titleMuteButton, () => _matchManager?.ToggleMute());
@@ -363,6 +391,8 @@ namespace StrikeEleven.UI
             if (_titlePanel != null) _titlePanel.SetActive(true);
             if (_onlinePanel != null) _onlinePanel.SetActive(false);
             if (_guidePanel != null) _guidePanel.SetActive(false);
+            if (_p2StaminaRoot != null) _p2StaminaRoot.SetActive(false);
+            if (_overheadPowerRootP2 != null) _overheadPowerRootP2.gameObject.SetActive(false);
             HideCeremonyBanner();
             HideShotCallout();
             if (_careerStatsText != null)
@@ -395,10 +425,42 @@ namespace StrikeEleven.UI
 
         private void RefreshGuideColumns()
         {
-            VietnameseStrings.GetGuideColumns(_lastUseWasd, out string c1, out string c2, out string c3);
+            VietnameseStrings.GetGuideColumns(_lastUseWasd, _isLocalTwoPlayer, out string c1, out string c2, out string c3);
             if (_guideCol1Text != null) _guideCol1Text.text = c1;
             if (_guideCol2Text != null) _guideCol2Text.text = c2;
             if (_guideCol3Text != null) _guideCol3Text.text = c3;
+        }
+
+        public void SetLocalTwoPlayerUI(bool active)
+        {
+            _isLocalTwoPlayer = active;
+            _lastHintKey = -1;
+            if (_p2StaminaRoot != null) _p2StaminaRoot.SetActive(active);
+            if (_staminaP1Label != null)
+            {
+                _staminaP1Label.text = active ? VietnameseStrings.StaminaLabelP1 : VietnameseStrings.StaminaLabel;
+            }
+            if (!active && _overheadPowerRootP2 != null)
+            {
+                _overheadPowerRootP2.gameObject.SetActive(false);
+            }
+            if (_pauseControlsLabel != null)
+            {
+                _pauseControlsLabel.text = active
+                    ? VietnameseStrings.ControlsLocal2P
+                    : (_lastUseWasd ? VietnameseStrings.ControlsWasd : VietnameseStrings.ControlsArrows);
+            }
+            if (_pauseControlsButton != null)
+            {
+                _pauseControlsButton.interactable = !active;
+            }
+            if (_controlsHintText != null)
+            {
+                _controlsHintText.text = active
+                    ? VietnameseStrings.GetLocalTwoPlayerHint()
+                    : VietnameseStrings.GetContextualHint(hasBall: true, inAttackingThird: false, _lastUseWasd);
+            }
+            RefreshGuideColumns();
         }
 
         public void ShowCeremonyBanner(TeamSide winner)
@@ -492,10 +554,15 @@ namespace StrikeEleven.UI
             _lastHintKey = -1;
             string btnLabel = useWasd ? VietnameseStrings.ControlsWasd : VietnameseStrings.ControlsArrows;
             if (_titleControlsLabel != null) _titleControlsLabel.text = btnLabel;
-            if (_pauseControlsLabel != null) _pauseControlsLabel.text = btnLabel;
+            if (_pauseControlsLabel != null)
+            {
+                _pauseControlsLabel.text = _isLocalTwoPlayer ? VietnameseStrings.ControlsLocal2P : btnLabel;
+            }
             if (_controlsHintText != null)
             {
-                _controlsHintText.text = VietnameseStrings.GetContextualHint(hasBall: true, inAttackingThird: false, useWasd);
+                _controlsHintText.text = _isLocalTwoPlayer
+                    ? VietnameseStrings.GetLocalTwoPlayerHint()
+                    : VietnameseStrings.GetContextualHint(hasBall: true, inAttackingThird: false, useWasd);
             }
             RefreshGuideColumns();
         }
@@ -541,13 +608,24 @@ namespace StrikeEleven.UI
 
             if (activePlayer != null && _controlsHintText != null)
             {
-                bool hasBall = activePlayer.HasBall;
-                bool attackingThird = activePlayer.transform.position.x > 6f;
-                int key = (hasBall ? 1 : 0) | (attackingThird ? 2 : 0) | (_lastUseWasd ? 4 : 0);
-                if (key != _lastHintKey)
+                if (_isLocalTwoPlayer)
                 {
-                    _lastHintKey = key;
-                    _controlsHintText.text = VietnameseStrings.GetContextualHint(hasBall, attackingThird, _lastUseWasd);
+                    if (_lastHintKey != 99)
+                    {
+                        _lastHintKey = 99;
+                        _controlsHintText.text = VietnameseStrings.GetLocalTwoPlayerHint();
+                    }
+                }
+                else
+                {
+                    bool hasBall = activePlayer.HasBall;
+                    bool attackingThird = activePlayer.transform.position.x > 6f;
+                    int key = (hasBall ? 1 : 0) | (attackingThird ? 2 : 0) | (_lastUseWasd ? 4 : 0);
+                    if (key != _lastHintKey)
+                    {
+                        _lastHintKey = key;
+                        _controlsHintText.text = VietnameseStrings.GetContextualHint(hasBall, attackingThird, _lastUseWasd);
+                    }
                 }
             }
 
@@ -558,14 +636,30 @@ namespace StrikeEleven.UI
             bool powerHeld = input != null && (input.IsPowerShotModifierHeld || chargeAction == PlayerInputBrain.ChargeAction.PowerDriveShot);
 
             UpdatePowerBarVisuals(charging, power01, finesseHeld, powerHeld, chargeAction);
-            UpdateOverheadPowerBar(activePlayer != null ? activePlayer.transform : null, charging, power01, chargeAction);
+            UpdateOverheadPowerBarAt(_overheadPowerRoot, _overheadPowerFill, activePlayer != null ? activePlayer.transform : null, charging, power01, chargeAction);
+        }
+
+        public void UpdateSecondPlayerHud(PlayerAgent p2Active, PlayerInputBrain p2Input)
+        {
+            if (_p2StaminaFill != null && p2Active != null)
+            {
+                _p2StaminaFill.fillAmount = Mathf.Lerp(
+                    _p2StaminaFill.fillAmount,
+                    p2Active.Motor.StaminaNormalized,
+                    Time.deltaTime * 10f);
+            }
+
+            bool charging = p2Input != null && p2Input.IsCharging;
+            float power01 = charging ? p2Input.ChargeNormalized : 0f;
+            PlayerInputBrain.ChargeAction chargeAction = p2Input != null ? p2Input.ActiveChargeAction : PlayerInputBrain.ChargeAction.None;
+            UpdateOverheadPowerBarAt(_overheadPowerRootP2, _overheadPowerFillP2, p2Active != null ? p2Active.transform : null, charging, power01, chargeAction);
         }
 
         public void UpdateClientPlayerHud(Transform activeAwayTransform, bool isCharging, float charge01, bool isFinesse,
             PlayerInputBrain.ChargeAction action = PlayerInputBrain.ChargeAction.None)
         {
             UpdatePowerBarVisuals(isCharging, charge01, isFinesse, action == PlayerInputBrain.ChargeAction.PowerDriveShot, action);
-            UpdateOverheadPowerBar(activeAwayTransform, isCharging, charge01, action);
+            UpdateOverheadPowerBarAt(_overheadPowerRoot, _overheadPowerFill, activeAwayTransform, isCharging, charge01, action);
         }
 
         private Color ResolvePowerColor(float power01, PlayerInputBrain.ChargeAction action)
@@ -623,14 +717,14 @@ namespace StrikeEleven.UI
             }
         }
 
-        private void UpdateOverheadPowerBar(Transform playerTransform, bool charging, float charge01, PlayerInputBrain.ChargeAction action)
+        private void UpdateOverheadPowerBarAt(RectTransform root, Image fill, Transform playerTransform, bool charging, float charge01, PlayerInputBrain.ChargeAction action)
         {
-            if (_overheadPowerRoot == null) return;
+            if (root == null) return;
             if (_mainCam == null) _mainCam = Camera.main;
             Camera cam = _mainCam;
             if (!charging || playerTransform == null || cam == null || _canvasRect == null)
             {
-                _overheadPowerRoot.gameObject.SetActive(false);
+                root.gameObject.SetActive(false);
                 return;
             }
 
@@ -638,7 +732,7 @@ namespace StrikeEleven.UI
             Vector3 screenPos = cam.WorldToScreenPoint(worldPos);
             if (screenPos.z <= 0f)
             {
-                _overheadPowerRoot.gameObject.SetActive(false);
+                root.gameObject.SetActive(false);
                 return;
             }
 
@@ -647,17 +741,17 @@ namespace StrikeEleven.UI
                 : null;
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(_canvasRect, screenPos, uiCam, out Vector2 localPt))
             {
-                _overheadPowerRoot.gameObject.SetActive(true);
-                _overheadPowerRoot.anchoredPosition = localPt;
-                if (_overheadPowerFill != null)
+                root.gameObject.SetActive(true);
+                root.anchoredPosition = localPt;
+                if (fill != null)
                 {
-                    _overheadPowerFill.fillAmount = charge01;
-                    _overheadPowerFill.color = ResolvePowerColor(charge01, action);
+                    fill.fillAmount = charge01;
+                    fill.color = ResolvePowerColor(charge01, action);
                 }
             }
             else
             {
-                _overheadPowerRoot.gameObject.SetActive(false);
+                root.gameObject.SetActive(false);
             }
         }
 
