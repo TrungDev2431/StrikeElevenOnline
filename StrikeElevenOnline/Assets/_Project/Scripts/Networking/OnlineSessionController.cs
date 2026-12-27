@@ -86,7 +86,7 @@ namespace StrikeEleven.Networking
         {
             if (_networkManager == null || _transport == null)
             {
-                _hud?.SetOnlineStatus("Missing NetworkManager or UnityTransport.");
+                _hud?.SetOnlineStatus(VietnameseStrings.OnlineMissingTransport);
                 return false;
             }
 
@@ -94,8 +94,8 @@ namespace StrikeEleven.Networking
             _transport.SetConnectionData("127.0.0.1", port, "0.0.0.0");
             bool started = _networkManager.StartHost();
             _hud?.SetOnlineStatus(started
-                ? $"Hosting on port {port} — Waiting for Player 2..."
-                : "Failed to start Host.");
+                ? VietnameseStrings.FormatOnlineHosting(port)
+                : VietnameseStrings.OnlineHostFailed);
             return started;
         }
 
@@ -103,7 +103,7 @@ namespace StrikeEleven.Networking
         {
             if (_networkManager == null || _transport == null)
             {
-                _hud?.SetOnlineStatus("Missing NetworkManager or UnityTransport.");
+                _hud?.SetOnlineStatus(VietnameseStrings.OnlineMissingTransport);
                 return false;
             }
 
@@ -112,8 +112,8 @@ namespace StrikeEleven.Networking
             _transport.SetConnectionData(cleanIp, port);
             bool started = _networkManager.StartClient();
             _hud?.SetOnlineStatus(started
-                ? $"Connecting to {cleanIp}:{port}..."
-                : $"Failed to connect to {cleanIp}:{port}.");
+                ? VietnameseStrings.FormatOnlineConnecting(cleanIp, port)
+                : VietnameseStrings.FormatOnlineConnectFailed(cleanIp, port));
             return started;
         }
 
@@ -135,7 +135,7 @@ namespace StrikeEleven.Networking
                 ShutdownSessionIfRunning();
                 _matchManager?.OpenMainMenu();
                 _hud?.ShowOnlinePanel();
-                _hud?.SetOnlineStatus("Disconnected from Host.");
+                _hud?.SetOnlineStatus(VietnameseStrings.OnlineDisconnected);
             }
         }
     }

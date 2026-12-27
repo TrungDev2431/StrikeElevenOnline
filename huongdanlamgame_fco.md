@@ -4559,4 +4559,62 @@ Triển khai theo **2 tầng nâng cấp** (đều 100% miễn phí):
 
 ---
 
+## Chương 11 — Tổng Kiểm Duyệt Toàn Dự Án (Phase 0 → 11), Khắc Phục Lỗi Tỷ Lệ FBX `0.01x` & Visual Scorecard
+
+Sau khi chơi thử bản Phase 10 (`StrikeElevenOnline.exe`), ảnh chụp thực tế cho thấy **mất toàn bộ 10 cầu thủ và khán giả** (*"bị mất người rồi"*). Phase 11 (`feat/phase-11-full-audit-fix`) đã thực hiện tổng kiểm duyệt từ Phase 0 → Phase 11 theo chuẩn `craft-game-floors` (`visual-scorecard.md`, `character-motion.md`, `game-feel.md`, `art-direction.md`, `scene-lighting.md`), sửa triệt để nguyên nhân gốc và toàn bộ lỗi vặt, đồng thời chụp & chấm điểm trực tiếp trên 3 khung hình render thật từ Unity URP (`1280×720`).
+
+### 11.1. Bảng Tổng Kiểm Duyệt Tiến Độ (Phase 0 → Phase 11)
+
+| Giai đoạn | Nhánh Git | Hạng mục chính | Trạng thái |
+|---|---|---|---|
+| **Phase 0** | `main` | Khởi tạo repo GitHub, CI Guard (`scripts/ci_unity_guard.py`), `huongdanlamgame_fco.md`, tài nguyên 100% miễn phí | `[x]` Hoàn tất |
+| **Phase 1** | `feat/phase-1-pitch` | Sân `48×30`, Broadcast Camera Cinemachine 3, Config ScriptableObjects, Layer/Tag/PhysicsMatrix | `[x]` Hoàn tất |
+| **Phase 2** | `feat/phase-2-physics` | `BallPhysics` (lực xoáy Magnus), `PlayerMotor`, `BallActions` | `[x]` Hoàn tất |
+| **Phase 3** | `feat/phase-3-ai` | `PlayerInputBrain`, `TeamManager`, `OutfieldAIBrain`, `GoalkeeperAI` | `[x]` Hoàn tất |
+| **Phase 4** | `feat/phase-4-match-loop` | `MatchManager`, `MatchHUD`, `StrikeElevenSceneBuilder` | `[x]` Hoàn tất |
+| **Phase 5** | `feat/phase-5-tests-build` | Sửa serialization, TMP Essentials, EditMode/PlayMode tests & build Win64 | `[x]` Hoàn tất |
+| **Phase 6A** | `feat/phase-6a-stadium-gameplay` | Sân vận động 4 phía, Lob/`Q+W`/Jockey, Minimap Radar, Replay, Title/Pause shell | `[x]` Hoàn tất |
+| **Phase 6B** | `feat/phase-6b-online-ngo` | Đấu Online 1v1 (Unity NGO `2.14.0` Listen Server) + `NETWORKING.md` | `[x]` Hoàn tất |
+| **Phase 7** | `feat/phase-7-final-polish` | SFX procedural + âm nền khán đài, Overhead Power Bar, đổi phím `MŨI TÊN ↔ WASD`, Prefabs | `[x]` Hoàn tất |
+| **Phase 8** | `feat/phase-8-blender-3d-assets` | 5 model `.fbx` Blender 5.3.1 (bóng 32 múi, khung thành, cầu thủ, khán đài, đèn pha) | `[x]` Hoàn tất |
+| **Phase 9** | `feat/phase-9-senior-eng-audit` | Dọn starter template URP, Zero-GC hot loops, Audio Floor (sliders `SFX`/`Crowd`, ducking `-6 dB`), Clean Game Shell, git-index `.meta` check | `[x]` Hoàn tất |
+| **Phase 10** | `feat/phase-10-gen2-football` | Bóng tách rời (Touch-Based Dribbling, Knock-On, 1-Touch Buffer `0.38s`), `FD`/`ZD`/`DD`, cầu thủ 14 khớp + Banking, khán giả 3D + Mexican Wave, Việt hóa `BeVietnamPro_VI_SDF`, Hướng dẫn 3 cột, Bàn thắng Vàng & Lễ trao cúp | `[x]` Hoàn tất |
+| **Phase 11** | `feat/phase-11-full-audit-fix` | Khắc phục lỗi tỷ lệ FBX `0.01x` (`useFileScale = false`), chuẩn hóa submesh order toàn bộ 8 FBX, khán giả 16 khu vực `MeshRenderer`, bục vô địch `180°` & `y=0.52m`, cỏ xanh ngọc `Turf_MicroGrass.png`, `ActiveRing` `URP/Unlit`, biển quảng cáo kín góc, ánh sáng `Trilight`/`80m`/Vignette, idle breathing, Việt hóa `OnlineSessionController` + gợi ý 2 dòng, test bounds mét thực tế & Visual Scorecard `>= 4/5` | `[x]` Hoàn tất |
+
+### 11.2. Nguyên nhân gốc & Các bản vá Phase 11
+
+| # | Vấn đề phát hiện | Nguyên nhân gốc | Giải pháp triệt để |
+|---:|---|---|---|
+| 1 | **Mất toàn bộ cầu thủ, khán giả, cúp & bục** (`0.01×`) | 4 FBX Phase 10 xuất từ Blender có `UnitScaleFactor = 1.0` (`Lcl Scaling = [100,100,100]`) trong khi đỉnh raw đã là mét `1:1`; Unity `ModelImporter.useFileScale = true` nhân `0.01` khi lấy raw `Mesh` sub-asset (`1.81m` → `1.8cm`) | Bật `useFileUnits = true`, **`useFileScale = false`**, `globalScale = 1f` trong `StrikeElevenSceneBuilder.ConfigureFbxImportSettings()` → toàn bộ 8 FBX nhập chuẩn `1:1` mét |
+| 2 | **Lệch thứ tự vật liệu submesh trên 6 model FBX** | Unity `ModelImporter` đánh chỉ số submesh theo thứ tự *first-seen polygon* trong FBX, khác với thứ tự `Connections` → áo bị trắng ngực, cổ động viên đứng bị mất áo (màu da), cúp đen đế vàng | Đọc trực tiếp binary FBX và gán đúng thứ tự: `Mesh_Torso` `[shorts, body, stripe]`, `Mesh_Head` `[skin, eyes, hair]`, `Mesh_ShinL/R` `[stripe, body, boot]`, `Spectator_Cheer/Scarf` `[accent, jersey, skin]`, `Mesh_Trophy` `[marble, gold]`, `SoccerBall_32Panel` `[black, white]`, `FloodlightTower_3D` `[concrete, pole, lamp]`, `StadiumStand_Canopy` `[concrete, roof, royalBlue]` |
+| 3 | **Rủi ro strip shader `INSTANCING_ON` ở `.exe` standalone** | `Graphics.DrawMeshInstanced` có thể mất khán giả nếu vật liệu không gắn trên `MeshRenderer` đang hoạt động trong scene | Chuyển `CrowdCelebrator` sang **16 nhóm `CrowdSection_0..15`** chứa `MeshRenderer` thật (`>= 200` khán giả 3D), animate zero-GC cho `Ambient` / `GoalWave` (Mexican Wave) / `Championship` |
+| 4 | **Vòm bục vô địch chắn camera & chân hàng sau xuyên bục** | Vòm cao `3.62m` của `ChampionPodium_3D.fbx` nằm ở `Z = -1.28..-0.82`; 2 slot sau đặt ở `y = 0.26f` trong bậc cao `0.52m` | Xoay `PodiumVisual` `180°` trục `Y`, nâng toàn bộ 5 slot vô địch lên `y = 0.52f`, xếp đội Á quân thành 2 hàng vỗ tay hai bên phía trước bục |
+| 5 | **Vòng chân `ActiveRing` đặc xanh & viền bóng vuông** | Dùng `Cylinder` đặc `Mat_ActiveRing` (`URP/Lit`), che mất cỏ và để lại viền phản sáng hình vuông | Tạo texture `ActiveRing_Halo.png` rỗng tâm kèm mũi tên hướng chạy, gắn lên `Quad` xoay `(90,0,0)` với shader **`URP/Unlit`** trong suốt |
+| 6 | **Mặt cỏ nâu tối, bóng cắt sớm, hở góc biển quảng cáo** | `Grass_Diff_1k.jpg` thiên nâu khô; `shadowDistance = 50m` thiếu góc xa; `AdBoard` emission quá sáng và thiếu độ dài góc | Tạo `Turf_MicroGrass.png` xanh ngọc pha sọc sáng/tối + giữ normal map CC0, `Trilight` ambient, `shadowDistance = 80m`, `Vignette = 0.18f`, texture `AdBoard_Banner.png` kín 4 góc |
+| 7 | **10 cầu thủ lưu đè tại `(0,0,0)` trong EditMode** | `agent.ResetToKickoff()` gọi qua `PlayerMotor` trong EditMode để lại vị trí `(0,0,0)` trước khi lưu scene | Sửa `PlayerMotor.ResetMotor()` gán `transform.SetPositionAndRotation` trước và chặn ghi `_rb` ngoài PlayMode, kèm đặt `go.transform.SetPositionAndRotation(kickoffPos, kickoffRot)` trong `SpawnSquad()` |
+| 8 | **Hoạt ảnh đứng yên, Việt hóa 100% & ngắt dòng gợi ý** | Thiếu idle breathing; `OnlineSessionController.cs` còn chuỗi tiếng Anh; dòng gợi ý `"Gọi chạy chỗ"` bị gãy | Thêm `_smoothedSpeedN` + idle breathing (`~0.57 Hz`) trong `ArticulatedPlayerAnimator.cs`; Việt hóa toàn bộ `OnlineSessionController.cs` qua `VietnameseStrings.cs`; bỏ ký tự thừa `↔`; chuẩn hóa gợi ý 2 dòng (`680×62`, `fontSize = 15`) |
+
+### 11.3. Visual Scorecard (`craft-game-floors/references/visual-scorecard.md`)
+
+| Trục đánh giá | Điểm | Bằng chứng trên 3 ảnh render Unity URP (`1280×720`) |
+|---|---:|---|
+| **Palette & Value** | **4/5** | Cỏ xanh ngọc sọc rõ nét, vạch vôi trắng sắc, áo Xanh Royal vs Đỏ Crimson nổi bật, biển quảng cáo navy–vàng–cyan và cúp vàng tương phản cao |
+| **Material & Light** | **4/5** | Đúng 100% thứ tự submesh trên 8 FBX, cúp vàng bóng trên đế đá đen, `ActiveRing` `URP/Unlit` không viền vuông, `Trilight` ambient + bóng mềm `80m` + ACES + Vignette |
+| **Silhouette & Motion** | **4/5** | Dáng cầu thủ 14 khớp `~1.81m` rõ đầu/tóc/mắt/áo/quần/tất/giày, gập gối & khuỷu tay rõ ràng ở ảnh close-up, có idle breathing & smooth settle |
+| **Composition & Depth** | **5/5** | Góc Broadcast thấy đủ đội hình 5v5, vòng sáng cyan, biển quảng cáo kín góc và 3 tầng khán đài; cảnh trao cúp cân đối cả 2 đội, vòm bục phía sau, bóng không xuyên bục |
+| **Effect Economy** | **4/5** | Glow vừa phải ở `ActiveRing`, đèn pha và bloom nhẹ, không lóa hoặc rối mắt |
+| **UI Integration** | **4/5** | 100% tiếng Việt (`BeVietnamPro_VI_SDF`, không thiếu glyph), `OnlineSessionController` đã Việt hóa, gợi ý đáy màn hình chia 2 dòng cân đối |
+
+### 11.4. Kết quả Kiểm chứng Tự động & Build Win64 (Phase 11)
+
+| Hạng mục kiểm chứng | Kết quả | Chi tiết |
+|---|---|---|
+| Rebuild Scene (`Logs/phase11_scene3.log`) | **PASS (`EXIT_CODE=0`)** | 10 cầu thủ lưu đúng tọa độ giao bóng (`Home_Forward=(-1.60, 0, 0)`, `Away_GK=(22.20, 0, 0)`), không lỗi/cảnh báo |
+| Chụp 3 ảnh kiểm duyệt (`Logs/phase11_capture3.log`) | **PASS (`EXIT_CODE=0`)** | `unity_verify_broadcast_5v5.png`, `unity_verify_player_closeup.png`, `unity_verify_trophy_ceremony.png` (`1280×720`) |
+| EditMode Tests (`Logs/phase11_editmode.xml`) | **`31/31` passed (`0` failed)** | `0.30s` — thêm test chuỗi tiếng Việt Online & gợi ý 2 dòng |
+| PlayMode Tests (`Logs/phase11_playmode.xml`) | **`17/17` passed (`0` failed)** | `8.23s` — thêm assert `bounds` mét thực tế cho cả 10 cầu thủ (`1.55m–2.15m`), `>= 200` khán giả 3D, `ChampionPodium`, `ChampionshipTrophy` |
+| Windows x64 Build (`Logs/phase11_build.log`) | **`Result=Succeeded`** | `Errors=0`, `Warnings=0`, `SizeBytes=107079742` (tổng thư mục `Builds/` `107,600,382` bytes) |
+
+---
+
 *Tài liệu được thiết kế & kiểm chứng tương thích với **Unity `6000.1.8f1` (URP 17)**, **Cinemachine `3.x`**, **New Input System** và **uGUI + TextMeshPro** tại `d:\game\antiCodeGame`.*

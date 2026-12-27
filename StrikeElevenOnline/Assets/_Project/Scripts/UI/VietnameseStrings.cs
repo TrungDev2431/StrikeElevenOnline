@@ -14,7 +14,7 @@ namespace StrikeEleven.UI
             "ẸẹẺẻẼẽẾếỀềỂểỄễỆệỈỉỊị" +
             "ỌọỎỏỐốỒồỔổỖỗỘộỚớỜờỞởỠỡỢợ" +
             "ỤụỦủỨứỪừỬửỮữỰựỲỳỴỵỶỷỸỹ" +
-            "–—“”•…↔×";
+            "–—“”•…×";
 
         public const string GameTitle = "STRIKE ELEVEN ONLINE";
         public const string PlayVsAi = "CHƠI VỚI MÁY (5v5)";
@@ -35,6 +35,12 @@ namespace StrikeEleven.UI
         public const string OnlineClientConnected = "Đã kết nối! Bạn điều khiển Đội Đỏ";
         public const string OnlineP2Joined = "Người chơi 2 đã vào phòng! Trận 1v1 bắt đầu";
         public const string OnlineP2Left = "Người chơi 2 đã thoát — Đội Đỏ về AI";
+        public const string OnlineMissingTransport = "Thiếu thành phần mạng (NetworkManager / Transport).";
+        public const string OnlineHostFailed = "Không thể mở phòng Chủ (Host).";
+        public const string OnlineDisconnected = "Đã ngắt kết nối khỏi Chủ phòng.";
+        public static string FormatOnlineHosting(ushort port) => $"Đang mở phòng cổng {port} — Chờ Người chơi 2...";
+        public static string FormatOnlineConnecting(string ip, ushort port) => $"Đang kết nối tới {ip}:{port}...";
+        public static string FormatOnlineConnectFailed(string ip, ushort port) => $"Không thể kết nối tới {ip}:{port}.";
 
         public const string PauseTitle = "TẠM DỪNG";
         public const string Resume = "TIẾP TỤC";
@@ -82,14 +88,14 @@ namespace StrikeEleven.UI
         {
             if (useWasd)
             {
-                if (!hasBall) return "Không bóng: [Q] Đổi người  |  [K] Xoạc cướp bóng  |  [J] Áp sát  |  [O] Kèm người  |  [ESC] Tạm dừng";
-                if (inAttackingThird) return "Trước vòng cấm: [H+K] Sút mạnh FD  |  [L+K] Cứa lòng ZD  |  [K+K] Sút sệt DD  |  [K] Sút thường";
-                return "Cầm bóng: [J] Chuyền sệt  |  [I] Chọc khe  |  [U] Tạt bổng  |  [Q] Gọi chạy chỗ  |  Nhấp đúp [Shift] Knock-On";
+                if (!hasBall) return "Không bóng: [Q] Đổi người  |  [K] Xoạc bóng  |  [J] Áp sát\n[O] Kèm người (Jockey)  |  [ESC] Tạm dừng";
+                if (inAttackingThird) return "Dứt điểm: [H+K] Sút mạnh FD  |  [L+K] Cứa lòng ZD\n[K+K] Sút sệt DD  |  [K] Sút thường  |  [I] Chọc khe";
+                return "Cầm bóng: [J] Chuyền sệt  |  [I] Chọc khe  |  [U] Tạt bổng\n[Q] Gọi đồng đội chạy chỗ  |  Nhấp đúp [Shift] Đẩy bóng dài";
             }
 
-            if (!hasBall) return "Không bóng: [Q] Đổi người  |  [D] Xoạc cướp bóng  |  [S] Áp sát  |  [C] Kèm người  |  [ESC] Tạm dừng";
-            if (inAttackingThird) return "Trước vòng cấm: [F+D] Sút mạnh FD  |  [Z+D] Cứa lòng ZD  |  [D+D] Sút sệt DD  |  [D] Sút thường";
-            return "Cầm bóng: [S] Chuyền sệt  |  [W] Chọc khe  |  [A] Tạt bổng  |  [Q] Gọi chạy chỗ  |  Nhấp đúp [E] Knock-On";
+            if (!hasBall) return "Không bóng: [Q] Đổi người  |  [D] Xoạc bóng  |  [S] Áp sát\n[C] Kèm người (Jockey)  |  [ESC] Tạm dừng";
+            if (inAttackingThird) return "Dứt điểm: [F+D] Sút mạnh FD  |  [Z+D] Cứa lòng ZD\n[D+D] Sút sệt DD  |  [D] Sút thường  |  [W] Chọc khe";
+            return "Cầm bóng: [S] Chuyền sệt  |  [W] Chọc khe  |  [A] Tạt bổng\n[Q] Gọi đồng đội chạy chỗ  |  Nhấp đúp [E] Đẩy bóng dài";
         }
 
         public static void GetGuideColumns(bool useWasd, out string col1, out string col2, out string col3)

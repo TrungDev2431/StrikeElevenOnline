@@ -132,6 +132,13 @@ namespace StrikeEleven.Editor
             var stats = CreateOrLoadAsset<PlayerStatsSO>(RootPath + "/ScriptableObjects/PlayerStats.asset");
             var rules = CreateOrLoadAsset<MatchRulesSO>(RootPath + "/ScriptableObjects/MatchRules.asset");
 
+            var rpAsset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
+            if (rpAsset != null)
+            {
+                rpAsset.shadowDistance = 80f;
+                EditorUtility.SetDirty(rpAsset);
+            }
+
             // Sync Phase 10 physics & rules defaults onto existing assets
             ballCfg.MagnusCoefficient = 0.105f;
             ballCfg.MaxSpeed = 44f;
@@ -162,13 +169,15 @@ namespace StrikeEleven.Editor
 
             Texture2D ballTex = CreateOrLoadBallTexture(RootPath + "/Materials/Ball_Pattern.png");
             Texture2D netTex = CreateOrLoadNetTexture(RootPath + "/Materials/GoalNet_Grid.png");
-            Texture2D grassDiff = LoadTextureAsset(RootPath + "/Textures/Grass_Diff_1k.jpg", isNormalMap: false);
+            Texture2D ringTex = CreateOrLoadActiveRingTexture(RootPath + "/Materials/ActiveRing_Halo.png");
+            Texture2D adTex = CreateOrLoadAdBoardTexture(RootPath + "/Materials/AdBoard_Banner.png");
+            Texture2D microGrassTex = CreateOrLoadMicroGrassTexture(RootPath + "/Materials/Turf_MicroGrass.png");
             Texture2D grassNorm = LoadTextureAsset(RootPath + "/Textures/Grass_Normal_1k.jpg", isNormalMap: true);
             Material skyboxMat = CreateOrLoadPanoramicSkybox(RootPath + "/Textures/StadiumSky_1k.hdr", RootPath + "/Materials/Mat_StadiumSkybox.mat");
 
-            var matTurfLight = CreateOrLoadTurfPbrMat("Mat_TurfLight", Palette.TurfLight, grassDiff, grassNorm, new Vector2(1.4f, 6.5f));
-            var matTurfDark = CreateOrLoadTurfPbrMat("Mat_TurfDark", Palette.TurfDark, grassDiff, grassNorm, new Vector2(1.4f, 6.5f));
-            var matSurround = CreateOrLoadTurfPbrMat("Mat_Surround", Palette.SurroundGrass, grassDiff, grassNorm, new Vector2(10f, 8f));
+            var matTurfLight = CreateOrLoadTurfPbrMat("Mat_TurfLight", new Color(0.24f, 0.62f, 0.28f), microGrassTex, grassNorm, new Vector2(1.4f, 6.5f), 0f);
+            var matTurfDark = CreateOrLoadTurfPbrMat("Mat_TurfDark", new Color(0.17f, 0.48f, 0.21f), microGrassTex, grassNorm, new Vector2(1.4f, 6.5f), 0f);
+            var matSurround = CreateOrLoadTurfPbrMat("Mat_Surround", new Color(0.12f, 0.36f, 0.16f), microGrassTex, grassNorm, new Vector2(10f, 8f), 0f);
             var matLine = CreateOrLoadUrpMat("Mat_Line", Palette.ChalkWhite, 0.1f);
             var matPost = CreateOrLoadUrpMat("Mat_GoalPost", Palette.GoalPost, 0.4f);
             var matNet = CreateOrLoadUrpTransparentMat("Mat_GoalNet", Palette.ChalkWhite, netTex, new Vector2(1.6f, 1.6f));
@@ -177,7 +186,7 @@ namespace StrikeEleven.Editor
             var matBallBlack = CreateOrLoadUrpMat("Mat_BallBlack", Palette.DarkHair, 0.35f);
             var matRoofMetal = CreateOrLoadUrpMat("Mat_RoofMetal", Palette.GoalPost, 0.48f);
             var matShadow = CreateOrLoadUrpTransparentMat("Mat_ShadowBlob", Palette.ShadowBlob, null, Vector2.one);
-            var matRing = CreateOrLoadUrpMat("Mat_ActiveRing", Palette.ActiveRing, 0.25f, emission: true);
+            var matRing = CreateOrLoadUnlitTransparentMat("Mat_ActiveRing", Palette.ActiveRing * 1.15f, ringTex);
             var matRunBadge = CreateOrLoadUrpMat("Mat_RunBadge", Palette.RunIndicator, 0.2f, emission: true);
             var matSkin = CreateOrLoadUrpMat("Mat_Skin", Palette.SkinTone, 0.18f);
             var matHair = CreateOrLoadUrpMat("Mat_Hair", Palette.DarkHair, 0.14f);
@@ -186,10 +195,15 @@ namespace StrikeEleven.Editor
             var matEyes = CreateOrLoadUrpMat("Mat_Eyes", Palette.DarkHair, 0.65f);
             var matConfetti = CreateOrLoadUrpMat("Mat_Confetti", Palette.AccentGold, 0.3f, emission: true);
             var matStand = CreateOrLoadUrpMat("Mat_StadiumStand", Palette.HudBorder, 0.15f);
-            var matAdBoard = CreateOrLoadUrpMat("Mat_AdBoard", Palette.HomeSecondary, 0.3f, emission: true);
+            var matAdBoard = CreateOrLoadUrpMat("Mat_AdBoard", Color.white, 0.30f, emission: false, mainTex: adTex);
+            matAdBoard.SetTextureScale("_BaseMap", new Vector2(10f, 1f));
+            EditorUtility.SetDirty(matAdBoard);
             var matPole = CreateOrLoadUrpMat("Mat_FloodlightPole", Palette.DarkHair, 0.3f);
             var matLamp = CreateOrLoadUrpMat("Mat_FloodlightLamp", Palette.SunWarm, 0.2f, emission: true);
-            var matGold = CreateOrLoadMetallicMat("Mat_TrophyGold", Palette.AccentGold, 0.95f, 0.86f, emission: true);
+            var matGold = CreateOrLoadMetallicMat("Mat_TrophyGold", Palette.AccentGold, 0.62f, 0.80f, emission: false);
+            matGold.EnableKeyword("_EMISSION");
+            matGold.SetColor("_EmissionColor", Palette.AccentGold * 0.28f);
+            EditorUtility.SetDirty(matGold);
             var matMarble = CreateOrLoadMetallicMat("Mat_MarbleDark", Palette.DarkHair, 0.12f, 0.78f);
             var matStage = CreateOrLoadMetallicMat("Mat_StageDark", Palette.HudBorder, 0.25f, 0.45f);
             var matBannerBlue = CreateOrLoadUrpMat("Mat_BannerBlue", Palette.HomePrimary, 0.35f, emission: true);
@@ -333,6 +347,16 @@ namespace StrikeEleven.Editor
             if (importer.importLights)
             {
                 importer.importLights = false;
+                changed = true;
+            }
+            if (!importer.useFileUnits)
+            {
+                importer.useFileUnits = true;
+                changed = true;
+            }
+            if (importer.useFileScale)
+            {
+                importer.useFileScale = false;
                 changed = true;
             }
             if (Mathf.Abs(importer.globalScale - 1f) > 0.0001f)
@@ -560,6 +584,149 @@ namespace StrikeEleven.Editor
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
+        private static Texture2D CreateOrLoadActiveRingTexture(string path)
+        {
+            const int s = 128;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            for (int y = 0; y < s; y++)
+            {
+                float ny = (y / (float)(s - 1)) * 2f - 1f;
+                for (int x = 0; x < s; x++)
+                {
+                    float nx = (x / (float)(s - 1)) * 2f - 1f;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float alpha = 0f;
+                    if (r >= 0.66f && r < 0.73f)
+                    {
+                        alpha = Mathf.Lerp(0f, 0.55f, (r - 0.66f) / 0.07f);
+                    }
+                    else if (r >= 0.73f && r <= 0.90f)
+                    {
+                        alpha = 0.95f;
+                    }
+                    else if (r > 0.90f && r <= 0.96f)
+                    {
+                        alpha = Mathf.Lerp(0.95f, 0f, (r - 0.90f) / 0.06f);
+                    }
+
+                    // Forward directional chevron arrow at +Y (maps to +Z forward when Quad rotated 90 deg X)
+                    if (ny >= 0.76f && ny <= 0.98f)
+                    {
+                        float halfW = (1f - (ny - 0.76f) / 0.22f) * 0.16f;
+                        if (Mathf.Abs(nx) <= halfW)
+                        {
+                            alpha = Mathf.Max(alpha, 0.98f);
+                        }
+                    }
+
+                    tex.SetPixel(x, y, new Color(Palette.ActiveRing.r, Palette.ActiveRing.g, Palette.ActiveRing.b, alpha));
+                }
+            }
+            tex.Apply();
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null)
+            {
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.alphaIsTransparency = true;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        private static Texture2D CreateOrLoadAdBoardTexture(string path)
+        {
+            const int w = 256;
+            const int h = 64;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            for (int y = 0; y < h; y++)
+            {
+                bool isTrim = y < 6 || y >= h - 6;
+                for (int x = 0; x < w; x++)
+                {
+                    if (isTrim)
+                    {
+                        tex.SetPixel(x, y, Palette.DarkHair);
+                        continue;
+                    }
+                    int stripe = (x + y / 2) % 128;
+                    Color c = Palette.HomeSecondary;
+                    if (stripe < 14) c = Palette.AccentGold;
+                    else if (stripe >= 18 && stripe < 28) c = Palette.ActiveRing;
+                    else if (stripe >= 48 && stripe < 82) c = Palette.HomePrimary;
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null)
+            {
+                importer.wrapMode = TextureWrapMode.Repeat;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        private static Texture2D CreateOrLoadMicroGrassTexture(string path)
+        {
+            const int s = 256;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            var rng = new System.Random(1337);
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float fine = 0.88f + (float)rng.NextDouble() * 0.12f;
+                    float blade = 0.94f + 0.06f * Mathf.Sin(x * 0.45f + y * 0.15f);
+                    float v = Mathf.Clamp(fine * blade, 0.85f, 1.0f);
+                    tex.SetPixel(x, y, new Color(v * 0.97f, v, v * 0.95f, 1f));
+                }
+            }
+            tex.Apply();
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null)
+            {
+                importer.wrapMode = TextureWrapMode.Repeat;
+                importer.mipmapEnabled = true;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        private static Material CreateOrLoadUnlitTransparentMat(string name, Color color, Texture2D mainTex)
+        {
+            string path = $"{RootPath}/Materials/{name}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (unlitShader == null) unlitShader = Shader.Find("Universal Render Pipeline/Lit");
+            if (mat == null)
+            {
+                mat = new Material(unlitShader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.shader = unlitShader;
+            mat.SetColor("_BaseColor", color);
+            if (mainTex != null) mat.SetTexture("_BaseMap", mainTex);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+            mat.SetInt("_ZWrite", 0);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = 3000;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
         private static Material CreateOrLoadUrpMat(string name, Color color, float smoothness, bool emission = false, Texture2D mainTex = null)
         {
             string path = $"{RootPath}/Materials/{name}.mat";
@@ -657,7 +824,12 @@ namespace StrikeEleven.Editor
             colorAdj.contrast.overrideState = true;
             colorAdj.contrast.value = 12f;
             colorAdj.saturation.overrideState = true;
-            colorAdj.saturation.value = 10f;
+            colorAdj.saturation.value = 12f;
+            if (!profile.TryGet(out Vignette vignette)) vignette = profile.Add<Vignette>(true);
+            vignette.intensity.overrideState = true;
+            vignette.intensity.value = 0.18f;
+            vignette.smoothness.overrideState = true;
+            vignette.smoothness.value = 0.45f;
             EditorUtility.SetDirty(profile);
             return profile;
         }
@@ -704,15 +876,16 @@ namespace StrikeEleven.Editor
             return mat;
         }
 
-        private static Material CreateOrLoadTurfPbrMat(string name, Color tint, Texture2D diff, Texture2D norm, Vector2 tiling)
+        private static Material CreateOrLoadTurfPbrMat(string name, Color tint, Texture2D diff, Texture2D norm, Vector2 tiling, float whitenFactor = 0.35f)
         {
-            var mat = CreateOrLoadUrpMat(name, diff != null ? Color.Lerp(tint, tint * 1.45f, 0.35f) : tint, 0.08f, false, diff);
+            Color baseCol = whitenFactor > 0f && diff != null ? Color.Lerp(tint, Color.white, whitenFactor) : tint;
+            var mat = CreateOrLoadUrpMat(name, baseCol, 0.04f, false, diff);
             if (diff != null) mat.SetTextureScale("_BaseMap", tiling);
             if (norm != null)
             {
                 mat.SetTexture("_BumpMap", norm);
                 mat.SetTextureScale("_BumpMap", tiling);
-                mat.SetFloat("_BumpScale", 0.45f);
+                mat.SetFloat("_BumpScale", 0.35f);
                 mat.EnableKeyword("_NORMALMAP");
             }
             EditorUtility.SetDirty(mat);
@@ -814,21 +987,20 @@ namespace StrikeEleven.Editor
             var sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = Palette.SunWarm;
-            sun.intensity = 1.32f;
+            sun.intensity = 1.45f;
             sun.shadows = LightShadows.Soft;
+            sun.shadowStrength = 0.78f;
             sunGo.transform.rotation = Quaternion.Euler(46f, -32f, 0f);
 
             if (skyboxMat != null)
             {
                 RenderSettings.skybox = skyboxMat;
-                RenderSettings.ambientMode = AmbientMode.Skybox;
-                RenderSettings.ambientIntensity = 1.05f;
             }
-            else
-            {
-                RenderSettings.ambientMode = AmbientMode.Flat;
-                RenderSettings.ambientLight = Color.Lerp(Palette.FogCool, Palette.TurfLight, 0.25f);
-            }
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = Color.Lerp(Palette.SkyHorizon, Color.white, 0.35f);
+            RenderSettings.ambientEquatorColor = Color.Lerp(Palette.SunWarm, Palette.FogCool, 0.45f);
+            RenderSettings.ambientGroundColor = Color.Lerp(Palette.TurfDark, Palette.HudBorder, 0.40f);
+            RenderSettings.ambientIntensity = 1.0f;
             RenderSettings.fog = true;
             RenderSettings.fogColor = Palette.FogCool;
             RenderSettings.fogMode = FogMode.Linear;
@@ -867,27 +1039,46 @@ namespace StrikeEleven.Editor
             EditorUtility.SetDirty(hairMat);
             EditorUtility.SetDirty(matPants);
 
-            // Bien quang cao LED xung quanh san
+            // Bien quang cao LED xung quanh san (dong kin 4 goc)
             float adDistZ = pitch.HalfWidth + 3.0f;
             float adDistX = pitch.HalfLength + 4.8f;
-            CreateDecorCube(root.transform, "AdBoard_North", new Vector3(0f, 0.5f, adDistZ), new Vector3(pitch.HalfLength * 2f + 4f, 1.0f, 0.35f), adMat);
-            CreateDecorCube(root.transform, "AdBoard_South", new Vector3(0f, 0.5f, -adDistZ), new Vector3(pitch.HalfLength * 2f + 4f, 1.0f, 0.35f), adMat);
-            CreateDecorCube(root.transform, "AdBoard_West", new Vector3(-adDistX, 0.5f, 0f), new Vector3(0.35f, 1.0f, pitch.HalfWidth * 2f + 6f), adMat);
-            CreateDecorCube(root.transform, "AdBoard_East", new Vector3(adDistX, 0.5f, 0f), new Vector3(0.35f, 1.0f, pitch.HalfWidth * 2f + 6f), adMat);
+            CreateDecorCube(root.transform, "AdBoard_North", new Vector3(0f, 0.5f, adDistZ), new Vector3(pitch.HalfLength * 2f + 9.95f, 1.0f, 0.35f), adMat);
+            CreateDecorCube(root.transform, "AdBoard_South", new Vector3(0f, 0.5f, -adDistZ), new Vector3(pitch.HalfLength * 2f + 9.95f, 1.0f, 0.35f), adMat);
+            CreateDecorCube(root.transform, "AdBoard_West", new Vector3(-adDistX, 0.5f, 0f), new Vector3(0.35f, 1.0f, pitch.HalfWidth * 2f + 6.35f), adMat);
+            CreateDecorCube(root.transform, "AdBoard_East", new Vector3(adDistX, 0.5f, 0f), new Vector3(0.35f, 1.0f, pitch.HalfWidth * 2f + 6.35f), adMat);
 
             Mesh standMesh = GetMesh(standMeshes, "StadiumStand_Canopy");
             Mesh towerMesh = GetMesh(towerMeshes, "FloodlightTower_3D");
             Mesh sitMesh = GetMesh(specMeshes, "Spectator_Sit");
             Mesh cheerMesh = GetMesh(specMeshes, "Spectator_Cheer");
             Mesh scarfMesh = GetMesh(specMeshes, "Spectator_Scarf");
-            bool useInstancedFans = sitMesh != null && cheerMesh != null && scarfMesh != null;
+            bool useMeshFans = sitMesh != null && cheerMesh != null && scarfMesh != null;
 
-            var instPos = new List<Vector3>(512);
-            var instYaws = new List<float>(512);
-            var instVars = new List<byte>(512);
-            var instTeams = new List<byte>(512);
-            var instAzimuth = new List<float>(512);
-            var instPhase = new List<float>(512);
+            const int sectionCount = 16;
+            Transform[] sectionPivots = null;
+            float[] sectionAzimuths = null;
+            int totalFans = 0;
+            if (useMeshFans)
+            {
+                sectionPivots = new Transform[sectionCount];
+                sectionAzimuths = new float[sectionCount];
+                for (int i = 0; i < sectionCount; i++)
+                {
+                    var secGo = new GameObject($"CrowdSection_{i}");
+                    secGo.transform.SetParent(root.transform, false);
+                    sectionPivots[i] = secGo.transform;
+                    sectionAzimuths[i] = -Mathf.PI + ((i + 0.5f) / sectionCount) * (Mathf.PI * 2f);
+                }
+            }
+
+            // Submesh order differs between Sit ([Jersey, Skin, Accent]) and Cheer/Scarf ([Accent, Jersey, Skin])
+            Material[] homeFanMatsSit = { matHomeSpec, skinMat, matPants };
+            Material[] awayFanMatsSit = { matAwaySpec, skinMat, matPants };
+            Material[] neutralFanMatsSit = { matGoldSpec, skinMat, hairMat };
+            Material[] homeFanMatsStand = { matPants, matHomeSpec, skinMat };
+            Material[] awayFanMatsStand = { matPants, matAwaySpec, skinMat };
+            Material[] neutralFanMatsStand = { hairMat, matGoldSpec, skinMat };
+            Mesh[] fanMeshes = { sitMesh, cheerMesh, scarfMesh };
 
             float[] tierHeights = { 0.85f, 2.30f, 3.75f };
             float[] tierDepths = { -2.1f, 0f, 2.1f };
@@ -895,15 +1086,29 @@ namespace StrikeEleven.Editor
 
             void AddFan(Vector3 pos, float yaw, byte teamBucket)
             {
-                if (useInstancedFans)
+                if (useMeshFans)
                 {
-                    instPos.Add(pos);
-                    instYaws.Add(yaw);
+                    float az = Mathf.Atan2(pos.z, pos.x);
+                    int secIdx = Mathf.Clamp(Mathf.FloorToInt(((az + Mathf.PI) / (Mathf.PI * 2f)) * sectionCount), 0, sectionCount - 1);
                     int roll = rng.Next(100);
-                    instVars.Add((byte)(roll < 42 ? 0 : (roll < 76 ? 1 : 2)));
-                    instTeams.Add(teamBucket);
-                    instAzimuth.Add(Mathf.Atan2(pos.z, pos.x));
-                    instPhase.Add((float)rng.NextDouble() * Mathf.PI * 2f);
+                    int variant = roll < 42 ? 0 : (roll < 76 ? 1 : 2);
+                    Material[] mats = variant == 0
+                        ? (teamBucket == 0 ? homeFanMatsSit : (teamBucket == 1 ? awayFanMatsSit : neutralFanMatsSit))
+                        : (teamBucket == 0 ? homeFanMatsStand : (teamBucket == 1 ? awayFanMatsStand : neutralFanMatsStand));
+                    var fanGo = AttachFbxMesh(
+                        sectionPivots[secIdx],
+                        $"Fan_{totalFans}",
+                        fanMeshes[variant],
+                        pos,
+                        Quaternion.Euler(0f, yaw + ((float)rng.NextDouble() - 0.5f) * 8f, 0f),
+                        mats);
+                    var mr = fanGo.GetComponent<MeshRenderer>();
+                    if (mr != null)
+                    {
+                        mr.shadowCastingMode = ShadowCastingMode.Off;
+                        mr.receiveShadows = true;
+                    }
+                    totalFans++;
                 }
                 else
                 {
@@ -915,7 +1120,8 @@ namespace StrikeEleven.Editor
 
             if (standMesh != null)
             {
-                Material[] standMats = { standMat, roofMat, adMat };
+                // StadiumStand_Canopy submesh order: [Mat_StandConcrete, Mat_RoofMetal, Mat_AccentTrim]
+                Material[] standMats = { standMat, roofMat, matHomeSpec };
                 float zNorthCenter = pitch.HalfWidth + 8.5f;
                 foreach (float sx in new[] { -16f, 0f, 16f })
                 {
@@ -923,12 +1129,12 @@ namespace StrikeEleven.Editor
                         new Vector3(sx, 0f, zNorthCenter), Quaternion.Euler(0f, 180f, 0f), standMats);
                 }
 
-                // North main broadcast stand (2 dense rows per tier)
+                // North main broadcast stand (3 tiers)
                 for (int tier = 0; tier < 3; tier++)
                 {
                     float y = tierHeights[tier];
                     float zSpec = zNorthCenter + tierDepths[tier];
-                    for (float x = -pitch.HalfLength + 0.8f; x <= pitch.HalfLength - 0.8f; x += 1.25f)
+                    for (float x = -pitch.HalfLength + 0.8f; x <= pitch.HalfLength - 0.8f; x += 1.45f)
                     {
                         byte bucket = x < -4f ? (byte)(rng.Next(5) == 0 ? 2 : 0)
                             : x > 4f ? (byte)(rng.Next(5) == 0 ? 2 : 1)
@@ -953,7 +1159,7 @@ namespace StrikeEleven.Editor
                     {
                         float y = tierHeights[tier];
                         float xSpec = sx * (xEndCenter + tierDepths[tier]);
-                        for (float z = -pitch.HalfWidth + 0.8f; z <= pitch.HalfWidth - 0.8f; z += 1.35f)
+                        for (float z = -pitch.HalfWidth + 0.8f; z <= pitch.HalfWidth - 0.8f; z += 1.55f)
                         {
                             byte bucket = sx < 0f ? (byte)(rng.Next(6) == 0 ? 2 : 0) : (byte)(rng.Next(6) == 0 ? 2 : 1);
                             AddFan(new Vector3(xSpec + ((float)rng.NextDouble() - 0.5f) * 0.3f, y, z), yaw, bucket);
@@ -986,8 +1192,9 @@ namespace StrikeEleven.Editor
                     if (towerMesh != null)
                     {
                         Vector3 toCenter = new Vector3(-towerPos.x, 0f, -towerPos.z).normalized;
+                        // FloodlightTower_3D submesh order: [Mat_StandConcrete, Mat_PoleSteel, Mat_LampGlow]
                         AttachFbxMesh(root.transform, $"FloodlightTower_{sx}_{sz}", towerMesh,
-                            towerPos, Quaternion.LookRotation(toCenter, Vector3.up), new[] { poleMat, lampMat, standMat });
+                            towerPos, Quaternion.LookRotation(toCenter, Vector3.up), new[] { standMat, poleMat, lampMat });
                     }
                     else
                     {
@@ -997,19 +1204,9 @@ namespace StrikeEleven.Editor
                 }
             }
 
-            if (useInstancedFans)
+            if (useMeshFans)
             {
-                crowd.ConfigureInstancedCrowd(
-                    new[] { sitMesh, cheerMesh, scarfMesh },
-                    new[] { matHomeSpec, skinMat, matPants },
-                    new[] { matAwaySpec, skinMat, matPants },
-                    new[] { matGoldSpec, skinMat, hairMat },
-                    instPos.ToArray(),
-                    instYaws.ToArray(),
-                    instVars.ToArray(),
-                    instTeams.ToArray(),
-                    instAzimuth.ToArray(),
-                    instPhase.ToArray());
+                crowd.ConfigureSectionCrowd(sectionPivots, sectionAzimuths, totalFans);
             }
             else
             {
@@ -1239,7 +1436,8 @@ namespace StrikeEleven.Editor
                 ballGo.transform.position = new Vector3(0f, cfg.Radius + 0.05f, 0f);
                 ballGo.transform.localScale = Vector3.one;
                 ballGo.AddComponent<MeshFilter>().sharedMesh = ballMesh;
-                ballGo.AddComponent<MeshRenderer>().sharedMaterials = new[] { ballWhiteMat, ballBlackMat };
+                // SoccerBall_32Panel submesh order: [Mat_BallBlack, Mat_BallWhite]
+                ballGo.AddComponent<MeshRenderer>().sharedMaterials = new[] { ballBlackMat, ballWhiteMat };
                 var sc = ballGo.AddComponent<SphereCollider>();
                 sc.radius = cfg.Radius;
                 sc.material = pmBall;
@@ -1367,8 +1565,10 @@ namespace StrikeEleven.Editor
 
                 if (use14Joints)
                 {
-                    AttachFbxMesh(torsoPivot, "TorsoMesh", torsoMesh, Vector3.zero, Quaternion.identity, new[] { bodyMat, stripeMat, shortsMat });
-                    AttachFbxMesh(headPivot, "HeadMesh", headMesh, Vector3.zero, Quaternion.identity, new[] { skinMat, hairMat, eyesMat });
+                    // StylizedPlayer_3D submesh order verified from binary FBX first-seen polygons:
+                    // Mesh_Torso: [Mat_Shorts, Mat_Jersey, Mat_Stripe], Mesh_Head: [Mat_Skin, Mat_Eyes, Mat_Hair]
+                    AttachFbxMesh(torsoPivot, "TorsoMesh", torsoMesh, Vector3.zero, Quaternion.identity, new[] { shortsMat, bodyMat, stripeMat });
+                    AttachFbxMesh(headPivot, "HeadMesh", headMesh, Vector3.zero, Quaternion.identity, new[] { skinMat, eyesMat, hairMat });
 
                     leftArm = new GameObject("LeftArmPivot").transform;
                     leftArm.SetParent(torsoPivot, false);
@@ -1398,7 +1598,8 @@ namespace StrikeEleven.Editor
                     leftKnee = new GameObject("LeftKneePivot").transform;
                     leftKnee.SetParent(leftLeg, false);
                     leftKnee.localPosition = new Vector3(0f, -0.40f, 0f);
-                    AttachFbxMesh(leftKnee, "ShinLMesh", shinLMesh, Vector3.zero, Quaternion.identity, new[] { bodyMat, bootMat, stripeMat });
+                    // Mesh_ShinL/R: [Mat_Stripe, Mat_Jersey, Mat_Boot]
+                    AttachFbxMesh(leftKnee, "ShinLMesh", shinLMesh, Vector3.zero, Quaternion.identity, new[] { stripeMat, bodyMat, bootMat });
 
                     rightLeg = new GameObject("RightLegPivot").transform;
                     rightLeg.SetParent(visualRoot, false);
@@ -1408,7 +1609,7 @@ namespace StrikeEleven.Editor
                     rightKnee = new GameObject("RightKneePivot").transform;
                     rightKnee.SetParent(rightLeg, false);
                     rightKnee.localPosition = new Vector3(0f, -0.40f, 0f);
-                    AttachFbxMesh(rightKnee, "ShinRMesh", shinRMesh, Vector3.zero, Quaternion.identity, new[] { bodyMat, bootMat, stripeMat });
+                    AttachFbxMesh(rightKnee, "ShinRMesh", shinRMesh, Vector3.zero, Quaternion.identity, new[] { stripeMat, bodyMat, bootMat });
                 }
                 else if (useFbxPlayer)
                 {
@@ -1454,13 +1655,18 @@ namespace StrikeEleven.Editor
 
                 anim.Configure(agent, torsoPivot, headPivot, leftArm, rightArm, leftElbow, rightElbow, leftLeg, rightLeg, leftKnee, rightKnee, torsoY);
 
-                var ring = CreateVisualPart(go.transform, "ActiveRing", PrimitiveType.Cylinder, new Vector3(0f, 0.03f, 0f), new Vector3(1.55f, 0.02f, 1.55f), ringMat);
+                var ring = CreateVisualPart(go.transform, "ActiveRing", PrimitiveType.Quad, new Vector3(0f, 0.028f, 0f), new Vector3(1.55f, 1.55f, 1f), ringMat);
+                ring.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                 ring.SetActive(false);
                 var runBadge = CreateVisualPart(go.transform, "RunBadge", PrimitiveType.Sphere, new Vector3(0f, 2.3f, 0f), Vector3.one * 0.22f, runMat);
                 runBadge.SetActive(false);
 
                 agent.Initialize(side, role, team, opp, ball, pitch, ballCfg, stats, ring, runBadge, visualRoot, aiBrain);
+                Vector3 kickoffPos = pitch.GetKickoffPosition(side, role);
+                Quaternion kickoffRot = Quaternion.LookRotation(new Vector3(pitch.GetAttackDirectionX(side), 0f, 0f), Vector3.up);
                 agent.ResetToKickoff();
+                go.transform.SetPositionAndRotation(kickoffPos, kickoffRot);
+                EditorUtility.SetDirty(go.transform);
                 list.Add(agent);
             }
             return list;
@@ -1546,7 +1752,7 @@ namespace StrikeEleven.Editor
             Mesh podiumMesh = GetMesh(podiumMeshes, "Mesh_Podium");
             if (podiumMesh != null)
             {
-                AttachFbxMesh(podiumGo.transform, "PodiumVisual", podiumMesh, Vector3.zero, Quaternion.identity, new[] { matStage, matGold, matBannerBlue });
+                AttachFbxMesh(podiumGo.transform, "PodiumVisual", podiumMesh, Vector3.zero, Quaternion.Euler(0f, 180f, 0f), new[] { matStage, matGold, matBannerBlue });
             }
             else
             {
@@ -1594,7 +1800,8 @@ namespace StrikeEleven.Editor
             Mesh trophyMesh = GetMesh(trophyMeshes, "Mesh_Trophy");
             if (trophyMesh != null)
             {
-                AttachFbxMesh(trophyGo.transform, "TrophyVisual", trophyMesh, Vector3.zero, Quaternion.identity, new[] { matGold, matMarble });
+                // ChampionshipTrophy_3D submesh order: [Mat_MarbleDark, Mat_TrophyGold]
+                AttachFbxMesh(trophyGo.transform, "TrophyVisual", trophyMesh, Vector3.zero, Quaternion.identity, new[] { matMarble, matGold });
             }
             else
             {
@@ -1645,8 +1852,8 @@ namespace StrikeEleven.Editor
             stLabel.rectTransform.anchorMin = Vector2.zero;
             stLabel.rectTransform.anchorMax = Vector2.zero;
 
-            var hintBg = CreatePanel(gameplayHudRoot.transform, "ControlsHint", new Vector2(1f, 0f), new Vector2(-340f, 48f), new Vector2(640f, 56f), Palette.HudPanel);
-            var hintText = CreateText(hintBg.transform, "HintText", VietnameseStrings.GetContextualHint(true, false, false), 14, Palette.HudText, Vector2.zero, new Vector2(616f, 48f), font);
+            var hintBg = CreatePanel(gameplayHudRoot.transform, "ControlsHint", new Vector2(1f, 0f), new Vector2(-360f, 48f), new Vector2(680f, 62f), Palette.HudPanel);
+            var hintText = CreateText(hintBg.transform, "HintText", VietnameseStrings.GetContextualHint(true, false, false), 15, Palette.HudText, Vector2.zero, new Vector2(652f, 54f), font);
 
             // Minimap Radar (bottom center)
             var radarBg = CreatePanel(gameplayHudRoot.transform, "RadarPanel", new Vector2(0.5f, 0f), new Vector2(0f, 88f), new Vector2(240f, 150f), Palette.HudPanel);

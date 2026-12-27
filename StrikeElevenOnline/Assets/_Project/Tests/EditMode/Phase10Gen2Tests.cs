@@ -203,5 +203,29 @@ namespace StrikeEleven.Tests.EditMode
             Assert.IsTrue(dst.PowerShotHeld);
             Assert.AreEqual((byte)PlayerInputBrain.ChargeAction.PowerDriveShot, dst.ReleasedAction);
         }
+
+        [Test]
+        public void VietnameseStrings_OnlineStatusesAndTwoLineHints_AreLocalized()
+        {
+            Assert.IsFalse(VietnameseStrings.FullVietnameseCharset.Contains("↔"), "Unused glyph should be removed from charset.");
+            Assert.IsTrue(VietnameseStrings.FormatOnlineHosting(7777).Contains("7777"));
+            Assert.IsTrue(VietnameseStrings.FormatOnlineHosting(7777).Contains("phòng"));
+            Assert.IsTrue(VietnameseStrings.FormatOnlineConnecting("127.0.0.1", 7777).Contains("127.0.0.1:7777"));
+            Assert.IsTrue(VietnameseStrings.FormatOnlineConnectFailed("127.0.0.1", 7777).Contains("Không thể"));
+            Assert.IsTrue(VietnameseStrings.OnlineDisconnected.Contains("ngắt kết nối"));
+            Assert.IsTrue(VietnameseStrings.OnlineMissingTransport.Contains("Thiếu"));
+            Assert.IsTrue(VietnameseStrings.OnlineHostFailed.Contains("Không thể"));
+
+            foreach (bool useWasd in new[] { false, true })
+            {
+                foreach (var state in new[] { (false, false), (true, false), (true, true) })
+                {
+                    string hint = VietnameseStrings.GetContextualHint(state.Item1, state.Item2, useWasd);
+                    string[] lines = hint.Split('\n');
+                    Assert.AreEqual(2, lines.Length, $"Expected balanced 2-line hint for wasd={useWasd}, state={state}: '{hint}'");
+                    Assert.IsTrue(lines[0].Length > 10 && lines[1].Length > 10);
+                }
+            }
+        }
     }
 }

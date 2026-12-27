@@ -19,6 +19,8 @@ namespace StrikeEleven.Player
         [SerializeField] private float _baseTorsoHeight = 1.00f;
 
         private float _phase;
+        private float _idlePhase;
+        private float _smoothedSpeedN;
         private float _kickTimer;
         private float _kickDuration = 0.26f;
         private KickType _kickType = KickType.GroundPass;
@@ -204,11 +206,35 @@ namespace StrikeEleven.Player
                 return;
             }
 
-            // Realistic multi-joint human gait cycle with knee flexion & torso counter-rotation
-            float cadence = Mathf.Lerp(1.6f, 12.2f, speedN);
+            // Realistic multi-joint human gait cycle with smooth settle & idle breathing
+            _smoothedSpeedN = Mathf.MoveTowards(_smoothedSpeedN, speedN, dt * 4.5f);
+            if (_smoothedSpeedN < 0.04f)
+            {
+                _idlePhase += dt * 3.6f;
+                float breath = Mathf.Sin(_idlePhase);
+                SetPitch(_leftLegPivot, -3.5f);
+                SetPitch(_rightLegPivot, -3.5f);
+                SetPitch(_leftKneePivot, 7f + breath * 1.5f);
+                SetPitch(_rightKneePivot, 7f + breath * 1.5f);
+                SetEuler(_leftArmPivot, breath * 2.5f, 0f, 5f);
+                SetEuler(_rightArmPivot, -breath * 2.5f, 0f, -5f);
+                SetPitch(_leftElbowPivot, -18f);
+                SetPitch(_rightElbowPivot, -18f);
+                SetEuler(_headPivot, breath * 1.5f, 0f, 0f);
+                if (_torsoPivot != null)
+                {
+                    Vector3 targetPos = new Vector3(0f, _baseTorsoHeight + breath * 0.016f, 0f);
+                    _torsoPivot.localPosition = Vector3.Lerp(_torsoPivot.localPosition, targetPos, dt * 10f);
+                    _torsoPivot.localRotation = Quaternion.Slerp(_torsoPivot.localRotation, Quaternion.identity, dt * 10f);
+                }
+                return;
+            }
+
+            float g = _smoothedSpeedN;
+            float cadence = Mathf.Lerp(1.6f, 12.2f, g);
             _phase += dt * cadence;
 
-            float strideAmp = Mathf.Lerp(2f, 48f, speedN);
+            float strideAmp = Mathf.Lerp(2f, 48f, g);
             float legLSin = Mathf.Sin(_phase);
             float legRSin = -legLSin;
 
@@ -216,14 +242,14 @@ namespace StrikeEleven.Player
             float thighR = legRSin * strideAmp;
 
             // Real knee flexion: positive X bends lower leg backward during recovery swing!
-            float swingFlexMax = Mathf.Lerp(6f, 84f, speedN);
-            float stanceFlex = Mathf.Lerp(3f, 18f, speedN);
+            float swingFlexMax = Mathf.Lerp(6f, 84f, g);
+            float stanceFlex = Mathf.Lerp(3f, 18f, g);
             float kneeL = Mathf.Lerp(stanceFlex, swingFlexMax, Mathf.Clamp01((-legLSin + 0.35f) * 0.85f));
             float kneeR = Mathf.Lerp(stanceFlex, swingFlexMax, Mathf.Clamp01((-legRSin + 0.35f) * 0.85f));
 
             // Natural elbow bend while pumping opposite arms
-            float armAmp = Mathf.Lerp(3f, 42f, speedN);
-            float elbowBend = -Mathf.Lerp(14f, 76f, speedN);
+            float armAmp = Mathf.Lerp(3f, 42f, g);
+            float elbowBend = -Mathf.Lerp(14f, 76f, g);
 
             SetPitch(_leftLegPivot, thighL);
             SetPitch(_rightLegPivot, thighR);
@@ -236,7 +262,7 @@ namespace StrikeEleven.Player
             SetPitch(_rightElbowPivot, elbowBend);
 
             // Counter-rotation: shoulders/chest twist opposite to hip/leg stride
-            float counterYaw = legLSin * Mathf.Lerp(0.5f, 9.5f, speedN);
+            float counterYaw = legLSin * Mathf.Lerp(0.5f, 9.5f, g);
             ResetTorso(dt, counterYaw);
             SetEuler(_headPivot, Mathf.Sin(_phase * 0.5f) * 2.5f, -counterYaw * 0.65f, 0f);
         }

@@ -132,13 +132,17 @@ namespace StrikeEleven.Player
         {
             EnsureBodyConfigured();
             Vector3 clamped = new Vector3(worldPos.x, 0f, worldPos.z);
-            if (_rb != null)
+            transform.SetPositionAndRotation(clamped, worldRot);
+            if (Application.isPlaying && _rb != null)
             {
                 _rb.position = clamped;
-                _rb.linearVelocity = Vector3.zero;
-                _rb.angularVelocity = Vector3.zero;
+                _rb.rotation = worldRot;
+                if (!_rb.isKinematic)
+                {
+                    _rb.linearVelocity = Vector3.zero;
+                    _rb.angularVelocity = Vector3.zero;
+                }
             }
-            transform.SetPositionAndRotation(clamped, worldRot);
             _currentMoveVel = Vector3.zero;
             _desiredDir = Vector3.zero;
             _tackleTimer = 0f;

@@ -64,11 +64,11 @@ namespace StrikeEleven.Core
                 var players = winnerTeam.Players;
                 Vector3[] slots =
                 {
-                    new Vector3(0f, 0.52f, 0.1f),    // Captain center
-                    new Vector3(-1.35f, 0.52f, -0.15f),
-                    new Vector3(1.35f, 0.52f, -0.15f),
-                    new Vector3(-2.15f, 0.26f, 0.55f),
-                    new Vector3(2.15f, 0.26f, 0.55f)
+                    new Vector3(0f, 0.52f, 0.0f),     // Captain center
+                    new Vector3(-1.25f, 0.52f, 0.05f),
+                    new Vector3(1.25f, 0.52f, 0.05f),
+                    new Vector3(-2.25f, 0.52f, 0.35f),
+                    new Vector3(2.25f, 0.52f, 0.35f)
                 };
 
                 _captain = winnerTeam.FindByRole(PlayerRole.Forward) ?? (players.Count > 0 ? players[0] : null);
@@ -86,7 +86,7 @@ namespace StrikeEleven.Core
                 }
             }
 
-            // Place losing team neatly off-podium facing the champions
+            // Place losing team in two visible flanking applause lines front-left and front-right of the podium
             if (loserTeam != null)
             {
                 var players = loserTeam.Players;
@@ -94,9 +94,23 @@ namespace StrikeEleven.Core
                 {
                     PlayerAgent p = players[i];
                     if (p == null) continue;
-                    float x = (i - 2) * 1.45f;
+                    Vector3 pos;
+                    if (i < 3)
+                    {
+                        pos = new Vector3(-3.8f - i * 0.95f, 0f, -0.8f + i * 0.55f);
+                    }
+                    else
+                    {
+                        int r = i - 3;
+                        pos = new Vector3(3.8f + r * 0.95f, 0f, -0.6f + r * 0.55f);
+                    }
+                    Vector3 toCenter = new Vector3(0f, 0f, 0.1f) - pos;
+                    toCenter.y = 0f;
+                    Quaternion facePodium = toCenter.sqrMagnitude > 0.001f
+                        ? Quaternion.LookRotation(toCenter.normalized, Vector3.up)
+                        : Quaternion.Euler(0f, 180f, 0f);
                     p.Motor.SetKinematicProxy(true);
-                    p.transform.SetPositionAndRotation(new Vector3(x, 0f, 4.8f), Quaternion.Euler(0f, 180f, 0f));
+                    p.transform.SetPositionAndRotation(pos, facePodium);
                     p.SetActiveRingVisible(false);
                     p.SetTrophyCeremonyPose(true, isChampion: false, isCaptain: false);
                 }

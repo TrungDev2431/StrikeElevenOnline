@@ -17,6 +17,12 @@ namespace StrikeEleven.Core
         [Header("Legacy Transform Fallback")]
         [SerializeField] private List<Transform> _spectators = new List<Transform>();
 
+        [Header("Section-Pivoted 3D Humanoid Crowd (11 - Zero Stripping Risk)")]
+        [SerializeField] private Transform[] _sectionPivots;
+        [SerializeField] private float[] _sectionAzimuths;
+        [SerializeField] private float[] _sectionBaseY;
+        [SerializeField] private int _totalSpectatorCount;
+
         [Header("GPU-Instanced 3D Humanoid Crowd (10D)")]
         [SerializeField] private Mesh[] _variantMeshes; // 0=Sit, 1=Cheer, 2=Scarf
         [SerializeField] private Material[] _homeSubMats;    // [0]=Jersey, [1]=Skin, [2]=Accent
@@ -40,9 +46,29 @@ namespace StrikeEleven.Core
         private bool _batchesReady;
 
         public CrowdMode Mode => _mode;
-        public int SpectatorCount => (_basePositions != null && _basePositions.Length > 0)
-            ? _basePositions.Length
-            : (_spectators != null ? _spectators.Count : 0);
+        public int SpectatorCount => _totalSpectatorCount > 0
+            ? _totalSpectatorCount
+            : ((_basePositions != null && _basePositions.Length > 0)
+                ? _basePositions.Length
+                : (_spectators != null ? _spectators.Count : 0));
+
+        public void ConfigureSectionCrowd(Transform[] sectionPivots, float[] sectionAzimuths, int totalSpectatorCount)
+        {
+            _sectionPivots = sectionPivots;
+            _sectionAzimuths = sectionAzimuths;
+            _totalSpectatorCount = totalSpectatorCount;
+            CaptureSectionBaseHeights();
+        }
+
+        private void CaptureSectionBaseHeights()
+        {
+            if (_sectionPivots == null) return;
+            _sectionBaseY = new float[_sectionPivots.Length];
+            for (int i = 0; i < _sectionPivots.Length; i++)
+            {
+                _sectionBaseY[i] = _sectionPivots[i] != null ? _sectionPivots[i].localPosition.y : 0f;
+            }
+        }
 
         public void RegisterSpectators(List<Transform> spectators)
         {
@@ -88,6 +114,7 @@ namespace StrikeEleven.Core
 
         private void Awake()
         {
+            CaptureSectionBaseHeights();
             CaptureBaseHeights();
             EnsureBatches();
         }
@@ -143,6 +170,12 @@ namespace StrikeEleven.Core
 
         private void Update()
         {
+            if (_sectionPivots != null && _sectionPivots.Length > 0)
+            {
+                UpdateSectionCrowd(Time.time);
+                return;
+            }
+
             if (_batchesReady && _basePositions != null && _basePositions.Length > 0)
             {
                 UpdateAndDrawInstancedCrowd(Time.time);
@@ -150,6 +183,47 @@ namespace StrikeEleven.Core
             }
 
             UpdateLegacyTransformCrowd(Time.time);
+        }
+
+        private void UpdateSectionCrowd(float t)
+        {
+            if (_sectionBaseY == null || _sectionBaseY.Length != _sectionPivots.Length)
+            {
+                CaptureSectionBaseHeights();
+            }
+
+            float amp = _mode switch
+            {
+                CrowdMode.Championship => 0.38f,
+                CrowdMode.GoalWave => 0.28f,
+                _ => 0.06f
+            };
+            float speed = _mode switch
+            {
+                CrowdMode.Championship => 9.8f,
+                CrowdMode.GoalWave => 8.4f,
+                _ => 2.2f
+            };
+            bool useWave = _mode == CrowdMode.GoalWave || _mode == CrowdMode.Championship;
+            float waveAngle = useWave ? (t * 2.8f) % (Mathf.PI * 2f) : 0f;
+            float waveHeight = _mode == CrowdMode.Championship ? 0.56f : 0.46f;
+
+            for (int i = 0; i < _sectionPivots.Length; i++)
+            {
+                Transform pivot = _sectionPivots[i];
+                if (pivot == null) continue;
+                float phase = i * 0.61f;
+                float bob = Mathf.Abs(Mathf.Sin(t * speed + phase)) * amp;
+                if (useWave && _sectionAzimuths != null && i < _sectionAzimuths.Length)
+                {
+                    float dAngle = Mathf.DeltaAngle(_sectionAzimuths[i] * Mathf.Rad2Deg, waveAngle * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+                    bob += Mathf.Exp(-(dAngle * dAngle) * 2.6f) * waveHeight;
+                }
+                Vector3 lp = pivot.localPosition;
+                lp.y = _sectionBaseY[i] + bob;
+                pivot.localPosition = lp;
+                pivot.localRotation = Quaternion.Euler(0f, Mathf.Sin(t * 1.9f + phase) * 2.2f, 0f);
+            }
         }
 
         private void UpdateAndDrawInstancedCrowd(float t)
