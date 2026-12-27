@@ -175,5 +175,56 @@ namespace StrikeEleven.Tests.PlayMode
             mm.ToggleControlsScheme();
             Assert.AreEqual(initialScheme, mm.UseWasdControls);
         }
+
+        [UnityTest]
+        public IEnumerator Blender3DAssets_All5FbxModelsAreLiveWithZeroDefaultMaterials()
+        {
+            yield return LoadMatchScene();
+
+            string[] requiredMeshes =
+            {
+                "SoccerBall_32Panel",
+                "GoalFrame_Posts",
+                "GoalFrame_Net",
+                "Mesh_Torso",
+                "Mesh_Head",
+                "Mesh_ArmL",
+                "Mesh_ArmR",
+                "Mesh_LegL",
+                "Mesh_LegR",
+                "StadiumStand_Canopy",
+                "FloodlightTower_3D"
+            };
+
+            MeshFilter[] filters = Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None);
+            foreach (string expected in requiredMeshes)
+            {
+                bool found = false;
+                foreach (MeshFilter mf in filters)
+                {
+                    if (mf != null && mf.sharedMesh != null && mf.sharedMesh.name == expected)
+                    {
+                        Assert.Greater(mf.sharedMesh.vertexCount, 12, $"Mesh '{expected}' has unexpectedly low vertex count.");
+                        found = true;
+                        break;
+                    }
+                }
+                Assert.IsTrue(found, $"Expected live Blender FBX mesh '{expected}' in Match5v5 scene.");
+            }
+
+            Renderer[] renderers = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+            foreach (Renderer r in renderers)
+            {
+                if (r == null || r.sharedMaterials == null) continue;
+                foreach (Material m in r.sharedMaterials)
+                {
+                    if (m != null)
+                    {
+                        Assert.AreNotEqual("Default-Material", m.name,
+                            $"Renderer '{r.gameObject.name}' uses Default-Material.");
+                    }
+                }
+            }
+        }
     }
 }

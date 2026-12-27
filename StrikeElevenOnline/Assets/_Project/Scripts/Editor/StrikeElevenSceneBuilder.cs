@@ -122,6 +122,7 @@ namespace StrikeEleven.Editor
         {
             ConfigurePlayerSettings();
             EnsureFolders();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
             SetupTagsAndLayers();
             ConfigureCollisionMatrix();
 
@@ -129,6 +130,12 @@ namespace StrikeEleven.Editor
             var ballCfg = CreateOrLoadAsset<BallPhysicsConfigSO>(RootPath + "/ScriptableObjects/BallPhysicsConfig.asset");
             var stats = CreateOrLoadAsset<PlayerStatsSO>(RootPath + "/ScriptableObjects/PlayerStats.asset");
             var rules = CreateOrLoadAsset<MatchRulesSO>(RootPath + "/ScriptableObjects/MatchRules.asset");
+
+            Dictionary<string, Mesh> ballMeshes = LoadFbxMeshes(RootPath + "/Models/SoccerBall_32Panel.fbx");
+            Dictionary<string, Mesh> goalMeshes = LoadFbxMeshes(RootPath + "/Models/GoalFrame_3D.fbx");
+            Dictionary<string, Mesh> playerMeshes = LoadFbxMeshes(RootPath + "/Models/StylizedPlayer_3D.fbx");
+            Dictionary<string, Mesh> standMeshes = LoadFbxMeshes(RootPath + "/Models/StadiumStand_Canopy.fbx");
+            Dictionary<string, Mesh> towerMeshes = LoadFbxMeshes(RootPath + "/Models/FloodlightTower_3D.fbx");
 
             Texture2D ballTex = CreateOrLoadBallTexture(RootPath + "/Materials/Ball_Pattern.png");
             Texture2D netTex = CreateOrLoadNetTexture(RootPath + "/Materials/GoalNet_Grid.png");
@@ -138,8 +145,11 @@ namespace StrikeEleven.Editor
             var matSurround = CreateOrLoadUrpMat("Mat_Surround", Palette.SurroundGrass, 0.05f);
             var matLine = CreateOrLoadUrpMat("Mat_Line", Palette.ChalkWhite, 0.1f);
             var matPost = CreateOrLoadUrpMat("Mat_GoalPost", Palette.GoalPost, 0.4f);
-            var matNet = CreateOrLoadUrpTransparentMat("Mat_GoalNet", Palette.ChalkWhite, netTex, new Vector2(4f, 2f));
+            var matNet = CreateOrLoadUrpTransparentMat("Mat_GoalNet", Palette.ChalkWhite, netTex, new Vector2(1.6f, 1.6f));
             var matBall = CreateOrLoadUrpMat("Mat_Ball", Palette.BallWhite, 0.38f, emission: false, mainTex: ballTex);
+            var matBallWhite = CreateOrLoadUrpMat("Mat_BallWhite", Palette.BallWhite, 0.38f);
+            var matBallBlack = CreateOrLoadUrpMat("Mat_BallBlack", Palette.DarkHair, 0.35f);
+            var matRoofMetal = CreateOrLoadUrpMat("Mat_RoofMetal", Palette.GoalPost, 0.48f);
             var matShadow = CreateOrLoadUrpTransparentMat("Mat_ShadowBlob", Palette.ShadowBlob, null, Vector2.one);
             var matRing = CreateOrLoadUrpMat("Mat_ActiveRing", Palette.ActiveRing, 0.25f, emission: true);
             var matRunBadge = CreateOrLoadUrpMat("Mat_RunBadge", Palette.RunIndicator, 0.2f, emission: true);
@@ -165,7 +175,7 @@ namespace StrikeEleven.Editor
 
             BuildLightingAndVolume(postProfile);
             BuildPitch(pitch, matTurfLight, matTurfDark, matSurround, matLine, pmPitch);
-            CrowdCelebrator crowd = BuildStadiumArena(pitch, matStand, matAdBoard, matPole, matLamp, matHair);
+            CrowdCelebrator crowd = BuildStadiumArena(pitch, matStand, matRoofMetal, matAdBoard, matPole, matLamp, standMeshes, towerMeshes);
             BuildArcadeWalls(pitch, pmNet);
 
             var systemsRoot = new GameObject("--- SYSTEMS ---");
@@ -186,10 +196,10 @@ namespace StrikeEleven.Editor
 
             ParticleSystem confetti = BuildGoalConfetti(systemsRoot.transform, matConfetti);
 
-            BuildGoal(pitch, TeamSide.Home, matPost, matNet, pmNet, matchManager);
-            BuildGoal(pitch, TeamSide.Away, matPost, matNet, pmNet, matchManager);
+            BuildGoal(pitch, TeamSide.Home, matPost, matNet, pmNet, matchManager, goalMeshes);
+            BuildGoal(pitch, TeamSide.Away, matPost, matNet, pmNet, matchManager, goalMeshes);
 
-            BallPhysics ball = BuildBall(ballCfg, pitch, matBall, matShadow, pmBall);
+            BallPhysics ball = BuildBall(ballCfg, pitch, matBall, matBallWhite, matBallBlack, matShadow, pmBall, ballMeshes);
 
             var inputBrain = new GameObject("PlayerInputBrain").AddComponent<PlayerInputBrain>();
             inputBrain.transform.SetParent(systemsRoot.transform);
@@ -202,8 +212,8 @@ namespace StrikeEleven.Editor
             homeTeam.Initialize(TeamSide.Home, true, awayTeam, ball, pitch, stats, inputBrain);
             awayTeam.Initialize(TeamSide.Away, false, homeTeam, ball, pitch, stats, null);
 
-            homeTeam.RegisterPlayers(SpawnSquad(TeamSide.Home, homeTeam, awayTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matRing, matRunBadge));
-            awayTeam.RegisterPlayers(SpawnSquad(TeamSide.Away, awayTeam, homeTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matRing, matRunBadge));
+            homeTeam.RegisterPlayers(SpawnSquad(TeamSide.Home, homeTeam, awayTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matRing, matRunBadge, playerMeshes));
+            awayTeam.RegisterPlayers(SpawnSquad(TeamSide.Away, awayTeam, homeTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matRing, matRunBadge, playerMeshes));
 
             SaveReusablePrefabs(ball.gameObject, homeTeam, awayTeam);
 
@@ -262,7 +272,72 @@ namespace StrikeEleven.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
 
-            Debug.Log($"[StrikeEleven][Phase7] Built full stadium 5v5 + NGO 2.14.0 + polish scene at {ScenePath} successfully.");
+            Debug.Log($"[StrikeEleven][Phase8] Built full Blender 3D + NGO 2.14.0 scene at {ScenePath} successfully.");
+        }
+
+        private static void ConfigureFbxImportSettings(string fbxPath)
+        {
+            var importer = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+            if (importer == null) return;
+
+            bool changed = false;
+            if (importer.materialImportMode != ModelImporterMaterialImportMode.None)
+            {
+                importer.materialImportMode = ModelImporterMaterialImportMode.None;
+                changed = true;
+            }
+            if (importer.importAnimation)
+            {
+                importer.importAnimation = false;
+                changed = true;
+            }
+            if (importer.importCameras)
+            {
+                importer.importCameras = false;
+                changed = true;
+            }
+            if (importer.importLights)
+            {
+                importer.importLights = false;
+                changed = true;
+            }
+            if (Mathf.Abs(importer.globalScale - 1f) > 0.0001f)
+            {
+                importer.globalScale = 1f;
+                changed = true;
+            }
+            if (changed) importer.SaveAndReimport();
+        }
+
+        private static Dictionary<string, Mesh> LoadFbxMeshes(string fbxPath)
+        {
+            ConfigureFbxImportSettings(fbxPath);
+            var map = new Dictionary<string, Mesh>();
+            Object[] assets = AssetDatabase.LoadAllAssetsAtPath(fbxPath);
+            foreach (Object asset in assets)
+            {
+                if (asset is Mesh m && !map.ContainsKey(m.name))
+                {
+                    map[m.name] = m;
+                }
+            }
+            return map;
+        }
+
+        private static Mesh GetMesh(Dictionary<string, Mesh> map, string name)
+        {
+            return map != null && map.TryGetValue(name, out Mesh m) ? m : null;
+        }
+
+        private static GameObject AttachFbxMesh(Transform parent, string name, Mesh mesh, Vector3 localPos, Quaternion localRot, Material[] materials)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = localRot;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterials = materials;
+            return go;
         }
 
         private static void ConfigurePlayerSettings()
@@ -331,7 +406,8 @@ namespace StrikeEleven.Editor
                 RootPath + "/Materials",
                 RootPath + "/ScriptableObjects",
                 RootPath + "/Prefabs",
-                RootPath + "/Audio"
+                RootPath + "/Audio",
+                RootPath + "/Models"
             };
             foreach (string dir in dirs)
             {
@@ -576,7 +652,8 @@ namespace StrikeEleven.Editor
         }
 
         private static CrowdCelebrator BuildStadiumArena(
-            PitchConfigSO pitch, Material standMat, Material adMat, Material poleMat, Material lampMat, Material hairMat)
+            PitchConfigSO pitch, Material standMat, Material roofMat, Material adMat, Material poleMat, Material lampMat,
+            Dictionary<string, Mesh> standMeshes, Dictionary<string, Mesh> towerMeshes)
         {
             var root = new GameObject("Stadium_Arena");
             var crowd = root.AddComponent<CrowdCelebrator>();
@@ -594,43 +671,103 @@ namespace StrikeEleven.Editor
             CreateDecorCube(root.transform, "AdBoard_West", new Vector3(-adDistX, 0.5f, 0f), new Vector3(0.35f, 1.0f, pitch.HalfWidth * 2f + 6f), adMat);
             CreateDecorCube(root.transform, "AdBoard_East", new Vector3(adDistX, 0.5f, 0f), new Vector3(0.35f, 1.0f, pitch.HalfWidth * 2f + 6f), adMat);
 
-            // Khan dai bac thang 3 tang phia Bac (sau camera se thap hon de khong che tam nhin)
-            for (int tier = 0; tier < 3; tier++)
-            {
-                float y = 0.8f + tier * 1.45f;
-                float zNorth = pitch.HalfWidth + 6.0f + tier * 2.1f;
-                CreateDecorCube(root.transform, $"Stand_North_T{tier}", new Vector3(0f, y * 0.5f, zNorth), new Vector3(pitch.HalfLength * 2f + 12f, y, 2.0f), standMat);
+            Mesh standMesh = GetMesh(standMeshes, "StadiumStand_Canopy");
+            Mesh towerMesh = GetMesh(towerMeshes, "FloodlightTower_3D");
+            float[] tierHeights = { 0.85f, 2.30f, 3.75f };
+            float[] tierDepths = { -2.1f, 0f, 2.1f };
 
-                for (float x = -pitch.HalfLength; x <= pitch.HalfLength; x += 2.6f)
+            if (standMesh != null)
+            {
+                Material[] standMats = { standMat, roofMat, adMat };
+                float zNorthCenter = pitch.HalfWidth + 8.5f;
+                foreach (float sx in new[] { -16f, 0f, 16f })
                 {
-                    Material sm = ((Mathf.RoundToInt(x) + tier) % 3 == 0) ? matHomeSpec : (((Mathf.RoundToInt(x) + tier) % 3 == 1) ? matAwaySpec : matGoldSpec);
-                    var sp = CreateDecorCube(root.transform, $"Spec_N_{tier}_{x:F0}", new Vector3(x, y + 0.55f, zNorth), new Vector3(0.75f, 1.05f, 0.65f), sm);
-                    spectators.Add(sp.transform);
+                    AttachFbxMesh(root.transform, $"StandCanopy_North_{sx:F0}", standMesh,
+                        new Vector3(sx, 0f, zNorthCenter), Quaternion.Euler(0f, 180f, 0f), standMats);
                 }
 
-                // Khan dai West & East sau 2 khung thanh
-                float xOff = pitch.HalfLength + 8.0f + tier * 2.1f;
+                for (int tier = 0; tier < 3; tier++)
+                {
+                    float y = tierHeights[tier] + 0.52f;
+                    float zSpec = zNorthCenter + tierDepths[tier];
+                    for (float x = -pitch.HalfLength + 1f; x <= pitch.HalfLength - 1f; x += 2.6f)
+                    {
+                        Material sm = ((Mathf.RoundToInt(x) + tier) % 3 == 0) ? matHomeSpec : (((Mathf.RoundToInt(x) + tier) % 3 == 1) ? matAwaySpec : matGoldSpec);
+                        var sp = CreateDecorCube(root.transform, $"Spec_N_{tier}_{x:F0}", new Vector3(x, y, zSpec), new Vector3(0.75f, 1.04f, 0.65f), sm);
+                        spectators.Add(sp.transform);
+                    }
+                }
+
+                float xEndCenter = pitch.HalfLength + 10.5f;
                 foreach (float sx in new[] { -1f, 1f })
                 {
-                    CreateDecorCube(root.transform, $"Stand_End_{sx}_T{tier}", new Vector3(sx * xOff, y * 0.5f, 0f), new Vector3(2.0f, y, pitch.HalfWidth * 2f + 10f), standMat);
-                    for (float z = -pitch.HalfWidth + 1f; z <= pitch.HalfWidth - 1f; z += 3.0f)
+                    Quaternion endRot = Quaternion.Euler(0f, sx < 0f ? 90f : -90f, 0f);
+                    foreach (float sz in new[] { -8f, 8f })
                     {
-                        Material sm = sx < 0 ? matHomeSpec : matAwaySpec;
-                        var sp = CreateDecorCube(root.transform, $"Spec_E_{sx}_{tier}_{z:F0}", new Vector3(sx * xOff, y + 0.55f, z), new Vector3(0.65f, 1.05f, 0.75f), sm);
+                        AttachFbxMesh(root.transform, $"StandCanopy_End_{sx}_{sz:F0}", standMesh,
+                            new Vector3(sx * xEndCenter, 0f, sz), endRot, standMats);
+                    }
+
+                    for (int tier = 0; tier < 3; tier++)
+                    {
+                        float y = tierHeights[tier] + 0.52f;
+                        float xSpec = sx * (xEndCenter + tierDepths[tier]);
+                        for (float z = -pitch.HalfWidth + 1f; z <= pitch.HalfWidth - 1f; z += 3.0f)
+                        {
+                            Material sm = sx < 0f ? matHomeSpec : matAwaySpec;
+                            var sp = CreateDecorCube(root.transform, $"Spec_E_{sx}_{tier}_{z:F0}", new Vector3(xSpec, y, z), new Vector3(0.65f, 1.04f, 0.75f), sm);
+                            spectators.Add(sp.transform);
+                        }
+                    }
+                }
+            }
+            else
+            {
+                for (int tier = 0; tier < 3; tier++)
+                {
+                    float y = 0.8f + tier * 1.45f;
+                    float zNorth = pitch.HalfWidth + 6.0f + tier * 2.1f;
+                    CreateDecorCube(root.transform, $"Stand_North_T{tier}", new Vector3(0f, y * 0.5f, zNorth), new Vector3(pitch.HalfLength * 2f + 12f, y, 2.0f), standMat);
+                    for (float x = -pitch.HalfLength; x <= pitch.HalfLength; x += 2.6f)
+                    {
+                        Material sm = ((Mathf.RoundToInt(x) + tier) % 3 == 0) ? matHomeSpec : (((Mathf.RoundToInt(x) + tier) % 3 == 1) ? matAwaySpec : matGoldSpec);
+                        var sp = CreateDecorCube(root.transform, $"Spec_N_{tier}_{x:F0}", new Vector3(x, y + 0.55f, zNorth), new Vector3(0.75f, 1.05f, 0.65f), sm);
                         spectators.Add(sp.transform);
+                    }
+
+                    float xOff = pitch.HalfLength + 8.0f + tier * 2.1f;
+                    foreach (float sx in new[] { -1f, 1f })
+                    {
+                        CreateDecorCube(root.transform, $"Stand_End_{sx}_T{tier}", new Vector3(sx * xOff, y * 0.5f, 0f), new Vector3(2.0f, y, pitch.HalfWidth * 2f + 10f), standMat);
+                        for (float z = -pitch.HalfWidth + 1f; z <= pitch.HalfWidth - 1f; z += 3.0f)
+                        {
+                            Material sm = sx < 0 ? matHomeSpec : matAwaySpec;
+                            var sp = CreateDecorCube(root.transform, $"Spec_E_{sx}_{tier}_{z:F0}", new Vector3(sx * xOff, y + 0.55f, z), new Vector3(0.65f, 1.05f, 0.75f), sm);
+                            spectators.Add(sp.transform);
+                        }
                     }
                 }
             }
 
-            // 4 cot den pha san van dong 4 goc
-            float fx = pitch.HalfLength + 6.5f;
-            float fz = pitch.HalfWidth + 5.5f;
+            // 4 cot den pha san van dong 4 goc (Blender FloodlightTower_3D nham ve tam san)
+            float fx = pitch.HalfLength + 7.2f;
+            float fz = pitch.HalfWidth + 6.2f;
             foreach (float sx in new[] { -1f, 1f })
             {
                 foreach (float sz in new[] { -1f, 1f })
                 {
-                    CreateDecorCube(root.transform, $"FloodPole_{sx}_{sz}", new Vector3(sx * fx, 8.5f, sz * fz), new Vector3(0.6f, 17f, 0.6f), poleMat);
-                    CreateDecorCube(root.transform, $"FloodHead_{sx}_{sz}", new Vector3(sx * fx, 17.3f, sz * fz), new Vector3(2.8f, 1.2f, 1.4f), lampMat);
+                    Vector3 towerPos = new Vector3(sx * fx, 0f, sz * fz);
+                    if (towerMesh != null)
+                    {
+                        Vector3 toCenter = new Vector3(-towerPos.x, 0f, -towerPos.z).normalized;
+                        AttachFbxMesh(root.transform, $"FloodlightTower_{sx}_{sz}", towerMesh,
+                            towerPos, Quaternion.LookRotation(toCenter, Vector3.up), new[] { poleMat, lampMat, standMat });
+                    }
+                    else
+                    {
+                        CreateDecorCube(root.transform, $"FloodPole_{sx}_{sz}", new Vector3(sx * fx, 8.5f, sz * fz), new Vector3(0.6f, 17f, 0.6f), poleMat);
+                        CreateDecorCube(root.transform, $"FloodHead_{sx}_{sz}", new Vector3(sx * fx, 17.3f, sz * fz), new Vector3(2.8f, 1.2f, 1.4f), lampMat);
+                    }
                 }
             }
 
@@ -780,7 +917,9 @@ namespace StrikeEleven.Editor
             col.material = pm;
         }
 
-        private static void BuildGoal(PitchConfigSO pitch, TeamSide defendingTeam, Material postMat, Material netMat, PhysicsMaterial pmNet, MatchManager mm)
+        private static void BuildGoal(
+            PitchConfigSO pitch, TeamSide defendingTeam, Material postMat, Material netMat, PhysicsMaterial pmNet, MatchManager mm,
+            Dictionary<string, Mesh> goalMeshes)
         {
             float outSign = defendingTeam == TeamSide.Home ? -1f : 1f;
             float goalX = outSign * pitch.HalfLength;
@@ -793,14 +932,26 @@ namespace StrikeEleven.Editor
             float d = pitch.GoalDepth;
             float nt = pitch.NetWallThickness;
 
-            CreateSolidPart(root.transform, "Post_L", new Vector3(goalX, pitch.GoalHeight * 0.5f, -hw), new Vector3(t, pitch.GoalHeight, t), postMat, netLayer, pmNet);
-            CreateSolidPart(root.transform, "Post_R", new Vector3(goalX, pitch.GoalHeight * 0.5f, hw), new Vector3(t, pitch.GoalHeight, t), postMat, netLayer, pmNet);
-            CreateSolidPart(root.transform, "Crossbar", new Vector3(goalX, pitch.GoalHeight, 0f), new Vector3(t, t, pitch.GoalWidth + t), postMat, netLayer, pmNet);
+            Mesh postsMesh = GetMesh(goalMeshes, "GoalFrame_Posts");
+            Mesh netMesh = GetMesh(goalMeshes, "GoalFrame_Net");
+            bool useFbxVisual = postsMesh != null && netMesh != null;
 
-            CreateSolidPart(root.transform, "Net_Back", new Vector3(goalX + outSign * (d + nt * 0.5f), pitch.GoalHeight * 0.5f, 0f), new Vector3(nt, pitch.GoalHeight, pitch.GoalWidth + nt), netMat, netLayer, pmNet);
-            CreateSolidPart(root.transform, "Net_Top", new Vector3(goalX + outSign * d * 0.5f, pitch.GoalHeight + nt * 0.5f, 0f), new Vector3(d, nt, pitch.GoalWidth), netMat, netLayer, pmNet);
-            CreateSolidPart(root.transform, "Net_SideL", new Vector3(goalX + outSign * d * 0.5f, pitch.GoalHeight * 0.5f, -hw - nt * 0.5f), new Vector3(d, pitch.GoalHeight, nt), netMat, netLayer, pmNet);
-            CreateSolidPart(root.transform, "Net_SideR", new Vector3(goalX + outSign * d * 0.5f, pitch.GoalHeight * 0.5f, hw + nt * 0.5f), new Vector3(d, pitch.GoalHeight, nt), netMat, netLayer, pmNet);
+            CreateSolidPart(root.transform, "Post_L", new Vector3(goalX, pitch.GoalHeight * 0.5f, -hw), new Vector3(t, pitch.GoalHeight, t), postMat, netLayer, pmNet, !useFbxVisual);
+            CreateSolidPart(root.transform, "Post_R", new Vector3(goalX, pitch.GoalHeight * 0.5f, hw), new Vector3(t, pitch.GoalHeight, t), postMat, netLayer, pmNet, !useFbxVisual);
+            CreateSolidPart(root.transform, "Crossbar", new Vector3(goalX, pitch.GoalHeight, 0f), new Vector3(t, t, pitch.GoalWidth + t), postMat, netLayer, pmNet, !useFbxVisual);
+
+            CreateSolidPart(root.transform, "Net_Back", new Vector3(goalX + outSign * (d + nt * 0.5f), pitch.GoalHeight * 0.5f, 0f), new Vector3(nt, pitch.GoalHeight, pitch.GoalWidth + nt), netMat, netLayer, pmNet, !useFbxVisual);
+            CreateSolidPart(root.transform, "Net_Top", new Vector3(goalX + outSign * d * 0.5f, pitch.GoalHeight + nt * 0.5f, 0f), new Vector3(d, nt, pitch.GoalWidth), netMat, netLayer, pmNet, !useFbxVisual);
+            CreateSolidPart(root.transform, "Net_SideL", new Vector3(goalX + outSign * d * 0.5f, pitch.GoalHeight * 0.5f, -hw - nt * 0.5f), new Vector3(d, pitch.GoalHeight, nt), netMat, netLayer, pmNet, !useFbxVisual);
+            CreateSolidPart(root.transform, "Net_SideR", new Vector3(goalX + outSign * d * 0.5f, pitch.GoalHeight * 0.5f, hw + nt * 0.5f), new Vector3(d, pitch.GoalHeight, nt), netMat, netLayer, pmNet, !useFbxVisual);
+
+            if (useFbxVisual)
+            {
+                Quaternion goalRot = Quaternion.Euler(0f, defendingTeam == TeamSide.Home ? 90f : -90f, 0f);
+                Vector3 visualPos = new Vector3(goalX, 0f, 0f);
+                AttachFbxMesh(root.transform, "GoalVisual_Posts", postsMesh, visualPos, goalRot, new[] { postMat });
+                AttachFbxMesh(root.transform, "GoalVisual_Net", netMesh, visualPos, goalRot, new[] { netMat });
+            }
 
             var trigGo = new GameObject("GoalTrigger");
             trigGo.transform.SetParent(root.transform);
@@ -812,35 +963,62 @@ namespace StrikeEleven.Editor
             trigGo.AddComponent<GoalTrigger>().Configure(defendingTeam, mm);
         }
 
-        private static void CreateSolidPart(Transform parent, string name, Vector3 pos, Vector3 scale, Material mat, int layer, PhysicsMaterial pm)
+        private static void CreateSolidPart(Transform parent, string name, Vector3 pos, Vector3 scale, Material mat, int layer, PhysicsMaterial pm, bool renderVisual = true)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            GameObject go;
+            if (renderVisual)
+            {
+                go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.GetComponent<Renderer>().sharedMaterial = mat;
+            }
+            else
+            {
+                go = new GameObject(name);
+                go.AddComponent<BoxCollider>();
+            }
             go.name = name;
             go.transform.SetParent(parent);
             go.transform.position = pos;
             go.transform.localScale = scale;
             go.layer = layer;
-            go.GetComponent<Renderer>().sharedMaterial = mat;
             go.GetComponent<BoxCollider>().material = pm;
         }
 
-        private static BallPhysics BuildBall(BallPhysicsConfigSO cfg, PitchConfigSO pitch, Material ballMat, Material shadowMat, PhysicsMaterial pmBall)
+        private static BallPhysics BuildBall(
+            BallPhysicsConfigSO cfg, PitchConfigSO pitch, Material ballMat, Material ballWhiteMat, Material ballBlackMat,
+            Material shadowMat, PhysicsMaterial pmBall, Dictionary<string, Mesh> ballMeshes)
         {
-            var ballGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            ballGo.name = "Ball";
+            Mesh ballMesh = GetMesh(ballMeshes, "SoccerBall_32Panel");
+            GameObject ballGo;
+            if (ballMesh != null)
+            {
+                ballGo = new GameObject("Ball");
+                ballGo.transform.position = new Vector3(0f, cfg.Radius + 0.05f, 0f);
+                ballGo.transform.localScale = Vector3.one;
+                ballGo.AddComponent<MeshFilter>().sharedMesh = ballMesh;
+                ballGo.AddComponent<MeshRenderer>().sharedMaterials = new[] { ballWhiteMat, ballBlackMat };
+                var sc = ballGo.AddComponent<SphereCollider>();
+                sc.radius = cfg.Radius;
+                sc.material = pmBall;
+            }
+            else
+            {
+                ballGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                ballGo.name = "Ball";
+                ballGo.transform.position = new Vector3(0f, cfg.Radius + 0.05f, 0f);
+                ballGo.transform.localScale = Vector3.one * (cfg.Radius * 2f);
+                ballGo.GetComponent<Renderer>().sharedMaterial = ballMat;
+                ballGo.GetComponent<SphereCollider>().material = pmBall;
+            }
             ballGo.tag = "Ball";
             ballGo.layer = LayerMask.NameToLayer("Ball");
-            ballGo.transform.position = new Vector3(0f, cfg.Radius + 0.05f, 0f);
-            ballGo.transform.localScale = Vector3.one * (cfg.Radius * 2f);
-            ballGo.GetComponent<Renderer>().sharedMaterial = ballMat;
-            ballGo.GetComponent<SphereCollider>().material = pmBall;
 
             var trail = ballGo.AddComponent<TrailRenderer>();
             trail.time = 0.28f;
             trail.startWidth = 0.22f;
             trail.endWidth = 0.02f;
             trail.emitting = false;
-            trail.material = ballMat;
+            trail.material = ballMesh != null ? ballWhiteMat : ballMat;
 
             var shadowGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             shadowGo.name = "Ball_ShadowBlob";
@@ -857,13 +1035,22 @@ namespace StrikeEleven.Editor
         private static List<PlayerAgent> SpawnSquad(
             TeamSide side, TeamManager team, TeamManager opp, BallPhysics ball, PitchConfigSO pitch,
             BallPhysicsConfigSO ballCfg, PlayerStatsSO stats, Material skinMat, Material hairMat,
-            Material bootMat, Material visorMat, Material ringMat, Material runMat)
+            Material bootMat, Material visorMat, Material ringMat, Material runMat,
+            Dictionary<string, Mesh> playerMeshes)
         {
             var root = new GameObject(side == TeamSide.Home ? "Squad_Home" : "Squad_Away");
             var shirtMat = CreateOrLoadUrpMat(side == TeamSide.Home ? "Mat_HomeJersey" : "Mat_AwayJersey", side == TeamSide.Home ? Palette.HomePrimary : Palette.AwayPrimary, 0.25f);
             var gkMat = CreateOrLoadUrpMat(side == TeamSide.Home ? "Mat_HomeGk" : "Mat_AwayGk", side == TeamSide.Home ? Palette.HomeGk : Palette.AwayGk, 0.25f);
             var shortsMat = CreateOrLoadUrpMat(side == TeamSide.Home ? "Mat_HomeShorts" : "Mat_AwayShorts", side == TeamSide.Home ? Palette.HomeSecondary : Palette.AwaySecondary, 0.2f);
             var stripeMat = CreateOrLoadUrpMat("Mat_Line", Palette.ChalkWhite, 0.1f);
+
+            Mesh torsoMesh = GetMesh(playerMeshes, "Mesh_Torso");
+            Mesh headMesh = GetMesh(playerMeshes, "Mesh_Head");
+            Mesh armLMesh = GetMesh(playerMeshes, "Mesh_ArmL");
+            Mesh armRMesh = GetMesh(playerMeshes, "Mesh_ArmR");
+            Mesh legLMesh = GetMesh(playerMeshes, "Mesh_LegL");
+            Mesh legRMesh = GetMesh(playerMeshes, "Mesh_LegR");
+            bool useFbxPlayer = torsoMesh != null && headMesh != null && armLMesh != null && armRMesh != null && legLMesh != null && legRMesh != null;
 
             var roles = new[] { PlayerRole.Goalkeeper, PlayerRole.Defender, PlayerRole.MidfielderLeft, PlayerRole.MidfielderRight, PlayerRole.Forward };
             var list = new List<PlayerAgent>(5);
@@ -872,6 +1059,7 @@ namespace StrikeEleven.Editor
             {
                 bool isGk = role == PlayerRole.Goalkeeper;
                 Material bodyMat = isGk ? gkMat : shirtMat;
+                Material handMat = isGk ? stripeMat : skinMat;
 
                 var go = new GameObject($"{side}_{role}");
                 go.transform.SetParent(root.transform);
@@ -899,22 +1087,56 @@ namespace StrikeEleven.Editor
                 torsoPivot.SetParent(visualRoot, false);
                 torsoPivot.localPosition = new Vector3(0f, 1.05f, 0f);
 
-                CreateVisualPart(torsoPivot, "Torso", PrimitiveType.Cube, Vector3.zero, new Vector3(0.56f, 0.62f, 0.34f), bodyMat);
-                CreateVisualPart(torsoPivot, "JerseyStripe", PrimitiveType.Cube, new Vector3(0f, 0.04f, -0.175f), new Vector3(0.18f, 0.44f, 0.02f), stripeMat);
-                CreateVisualPart(torsoPivot, "Shorts", PrimitiveType.Cube, new Vector3(0f, -0.42f, 0f), new Vector3(0.50f, 0.24f, 0.32f), shortsMat);
-
                 var headPivot = new GameObject("HeadPivot").transform;
                 headPivot.SetParent(torsoPivot, false);
                 headPivot.localPosition = new Vector3(0f, 0.56f, 0f);
-                CreateVisualPart(headPivot, "Head", PrimitiveType.Sphere, Vector3.zero, Vector3.one * 0.40f, skinMat);
-                CreateVisualPart(headPivot, "HairCap", PrimitiveType.Sphere, new Vector3(0f, 0.08f, -0.04f), new Vector3(0.41f, 0.28f, 0.39f), hairMat);
-                CreateVisualPart(headPivot, "VisorFacing", PrimitiveType.Cube, new Vector3(0f, 0.02f, 0.19f), new Vector3(0.26f, 0.09f, 0.10f), visorMat);
 
-                Transform leftArm = BuildLimbPivot(torsoPivot, "LeftArmPivot", new Vector3(-0.37f, 0.22f, 0f), new Vector3(0.16f, 0.44f, 0.16f), bodyMat, new Vector3(0f, -0.26f, 0f), isGk ? stripeMat : skinMat, 0.16f);
-                Transform rightArm = BuildLimbPivot(torsoPivot, "RightArmPivot", new Vector3(0.37f, 0.22f, 0f), new Vector3(0.16f, 0.44f, 0.16f), bodyMat, new Vector3(0f, -0.26f, 0f), isGk ? stripeMat : skinMat, 0.16f);
+                Transform leftArm;
+                Transform rightArm;
+                Transform leftLeg;
+                Transform rightLeg;
 
-                Transform leftLeg = BuildLimbPivot(visualRoot, "LeftLegPivot", new Vector3(-0.15f, 0.52f, 0f), new Vector3(0.18f, 0.46f, 0.18f), skinMat, new Vector3(0f, -0.44f, 0.05f), bootMat, 0.20f);
-                Transform rightLeg = BuildLimbPivot(visualRoot, "RightLegPivot", new Vector3(0.15f, 0.52f, 0f), new Vector3(0.18f, 0.46f, 0.18f), skinMat, new Vector3(0f, -0.44f, 0.05f), bootMat, 0.20f);
+                if (useFbxPlayer)
+                {
+                    AttachFbxMesh(torsoPivot, "TorsoMesh", torsoMesh, Vector3.zero, Quaternion.identity, new[] { bodyMat, stripeMat, shortsMat });
+                    AttachFbxMesh(headPivot, "HeadMesh", headMesh, Vector3.zero, Quaternion.identity, new[] { skinMat, hairMat, visorMat });
+
+                    leftArm = new GameObject("LeftArmPivot").transform;
+                    leftArm.SetParent(torsoPivot, false);
+                    leftArm.localPosition = new Vector3(-0.28f, 0.21f, 0f);
+                    AttachFbxMesh(leftArm, "ArmLMesh", armLMesh, Vector3.zero, Quaternion.identity, new[] { bodyMat, handMat });
+
+                    rightArm = new GameObject("RightArmPivot").transform;
+                    rightArm.SetParent(torsoPivot, false);
+                    rightArm.localPosition = new Vector3(0.28f, 0.21f, 0f);
+                    AttachFbxMesh(rightArm, "ArmRMesh", armRMesh, Vector3.zero, Quaternion.identity, new[] { bodyMat, handMat });
+
+                    leftLeg = new GameObject("LeftLegPivot").transform;
+                    leftLeg.SetParent(visualRoot, false);
+                    leftLeg.localPosition = new Vector3(-0.14f, 0.56f, 0f);
+                    AttachFbxMesh(leftLeg, "LegLMesh", legLMesh, Vector3.zero, Quaternion.identity, new[] { skinMat, shortsMat, bootMat });
+
+                    rightLeg = new GameObject("RightLegPivot").transform;
+                    rightLeg.SetParent(visualRoot, false);
+                    rightLeg.localPosition = new Vector3(0.14f, 0.56f, 0f);
+                    AttachFbxMesh(rightLeg, "LegRMesh", legRMesh, Vector3.zero, Quaternion.identity, new[] { skinMat, shortsMat, bootMat });
+                }
+                else
+                {
+                    CreateVisualPart(torsoPivot, "Torso", PrimitiveType.Cube, Vector3.zero, new Vector3(0.56f, 0.62f, 0.34f), bodyMat);
+                    CreateVisualPart(torsoPivot, "JerseyStripe", PrimitiveType.Cube, new Vector3(0f, 0.04f, -0.175f), new Vector3(0.18f, 0.44f, 0.02f), stripeMat);
+                    CreateVisualPart(torsoPivot, "Shorts", PrimitiveType.Cube, new Vector3(0f, -0.42f, 0f), new Vector3(0.50f, 0.24f, 0.32f), shortsMat);
+
+                    CreateVisualPart(headPivot, "Head", PrimitiveType.Sphere, Vector3.zero, Vector3.one * 0.40f, skinMat);
+                    CreateVisualPart(headPivot, "HairCap", PrimitiveType.Sphere, new Vector3(0f, 0.08f, -0.04f), new Vector3(0.41f, 0.28f, 0.39f), hairMat);
+                    CreateVisualPart(headPivot, "VisorFacing", PrimitiveType.Cube, new Vector3(0f, 0.02f, 0.19f), new Vector3(0.26f, 0.09f, 0.10f), visorMat);
+
+                    leftArm = BuildLimbPivot(torsoPivot, "LeftArmPivot", new Vector3(-0.37f, 0.22f, 0f), new Vector3(0.16f, 0.44f, 0.16f), bodyMat, new Vector3(0f, -0.26f, 0f), handMat, 0.16f);
+                    rightArm = BuildLimbPivot(torsoPivot, "RightArmPivot", new Vector3(0.37f, 0.22f, 0f), new Vector3(0.16f, 0.44f, 0.16f), bodyMat, new Vector3(0f, -0.26f, 0f), handMat, 0.16f);
+
+                    leftLeg = BuildLimbPivot(visualRoot, "LeftLegPivot", new Vector3(-0.15f, 0.52f, 0f), new Vector3(0.18f, 0.46f, 0.18f), skinMat, new Vector3(0f, -0.44f, 0.05f), bootMat, 0.20f);
+                    rightLeg = BuildLimbPivot(visualRoot, "RightLegPivot", new Vector3(0.15f, 0.52f, 0f), new Vector3(0.18f, 0.46f, 0.18f), skinMat, new Vector3(0f, -0.44f, 0.05f), bootMat, 0.20f);
+                }
 
                 anim.Configure(agent, torsoPivot, headPivot, leftArm, rightArm, leftLeg, rightLeg);
 

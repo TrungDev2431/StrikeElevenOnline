@@ -14,7 +14,8 @@
 - [x] **Giai đoạn 5** — Sửa serialization runtime + TMP Essentials sync import, `14/14` EditMode, `5/5` PlayMode, build Windows x64 `StrikeElevenOnline.exe` (`0 Errors`, `0 Warnings`, `101.4 MB`), `CI Guard PASSED` (`feat/phase-5-tests-build`)
 - [x] **Giai đoạn 6A (Post-MVP — Đồ họa & Gameplay)** — Sân vận động 4 phía + khán giả ăn mừng + đèn pha/LED, cầu thủ 10 khớp procedural animation, texture bóng/lưới PNG, `A` Lob/`Q+W` Loft/`C` Jockey/`ESC` Pause/`Space` Skip Replay, Minimap Radar, Instant Goal Replay, Local Career JSON, Title/Online/Pause shell, `18/18` EditMode, `5/5` PlayMode (`feat/phase-6a-stadium-gameplay`, commit `37b438e`)
 - [x] **Giai đoạn 6B (Post-MVP — Online 1v1 NGO)** — Tích hợp `com.unity.netcode.gameobjects@2.14.0` (`com.unity.transport@2.6.0`), `NetworkPlayerInput`, `NetworkInputBrain`, `NetworkMatchBridge`, `OnlineSessionController`, `NETWORKING.md`, `20/20` EditMode, `8/8` PlayMode, build Windows x64 `StrikeElevenOnline.exe` (`0 Errors`, `0 Warnings`, `103.1 MB`), `CI Guard PASSED` (`feat/phase-6b-online-ngo`, commit `9e44cc7`)
-- [x] **Giai đoạn 7 (Audit & Hoàn thiện)** — Rà soát toàn bộ guide: đủ 8 âm thanh procedural (`Whistle`, `Kick`, `FinesseWhoosh`, `TackleSlide`, `PostClang`, `GoalCheer`, `CountdownBeep`, `CrowdAmbience` loop), `OverheadPowerBar`, chuyển đổi phím `ARROWS ↔ WASD` lưu profile, đồng bộ Camera/Radar/HUD cho Client 1v1, `runInBackground = true` (`1280×720` Windowed), 3 Prefab tái sử dụng (`Ball.prefab`, `Player_Home.prefab`, `Player_Away.prefab`), `22/22` EditMode, `9/9` PlayMode, build Windows x64 (`0 Errors`, `0 Warnings`, `103.1 MB`), `CI Guard PASSED` (`feat/phase-7-final-polish`)
+- [x] **Giai đoạn 7 (Audit & Hoàn thiện)** — Rà soát toàn bộ guide: đủ 8 âm thanh procedural (`Whistle`, `Kick`, `FinesseWhoosh`, `TackleSlide`, `PostClang`, `GoalCheer`, `CountdownBeep`, `CrowdAmbience` loop), `OverheadPowerBar`, chuyển đổi phím `ARROWS ↔ WASD` lưu profile, đồng bộ Camera/Radar/HUD cho Client 1v1, `runInBackground = true` (`1280×720` Windowed), 3 Prefab tái sử dụng (`Ball.prefab`, `Player_Home.prefab`, `Player_Away.prefab`), `22/22` EditMode, `9/9` PlayMode, build Windows x64 (`0 Errors`, `0 Warnings`, `103.1 MB`), `CI Guard PASSED` (`feat/phase-7-final-polish`, commit `3a352da`)
+- [x] **Giai đoạn 8 (Blender 5.3.1 3D Assets)** — Tự dựng & kiểm duyệt hình ảnh 5 model `.fbx` trên Blender 5.3.1 (`SoccerBall_32Panel`, `GoalFrame_3D`, `StylizedPlayer_3D`, `StadiumStand_Canopy`, `FloodlightTower_3D`) + file gốc `BlenderSource/StrikeEleven_Assets.blend`, thay thế toàn bộ vào `Match5v5.unity` & Prefab, `22/22` EditMode, `10/10` PlayMode, build Windows x64 (`0 Errors`, `0 Warnings`, `103.3 MB`), `CI Guard PASSED` (`feat/phase-8-blender-3d-assets`)
 
 ---
 
@@ -304,6 +305,7 @@ stateDiagram-v2
 Assets/_Project/
 ├── Audio/                      # (Tùy chọn) AudioMixer / clip Freesound CC0 thay thế procedural SFX
 ├── Materials/                  # URP Lit Materials sinh từ Palette.cs + *.asset (Ball/Pitch/Net PhysicsMaterial) + Ball_Pattern.png + GoalNet_Grid.png + MatchPostProfile.asset
+├── Models/                     # 5 Blender 5.3.1 FBX: SoccerBall_32Panel, GoalFrame_3D, StylizedPlayer_3D, StadiumStand_Canopy, FloodlightTower_3D
 ├── Prefabs/                    # Ball.prefab, Player_Home.prefab, Player_Away.prefab
 ├── Scenes/
 │   └── Match5v5.unity          # Scene chính 5v5 Vertical Slice + Stadium + NGO 2.14.0
@@ -4264,8 +4266,8 @@ unity build --target StandaloneWindows64 --output-path "Builds/StrikeEleven.exe"
 | Hạng mục kiểm chứng | Trạng thái | Chi tiết |
 |---|---|---|
 | **EditMode Tests** | PASS | **`22/22 passed, 0 failed`** (`Logs/phase7_editmode.xml`) |
-| **PlayMode Tests** | PASS | **`9/9 passed, 0 failed`** (`Logs/phase7_playmode.xml`) |
-| **Windows x64 Build** | PASS | `Result=Succeeded`, `Errors=0`, `Warnings=0`, `SizeBytes=103080087` (~103.1 MB) |
+| **PlayMode Tests** | PASS | **`10/10 passed, 0 failed`** (`Logs/phase8_playmode.xml` — gồm kiểm chứng 11 mesh Blender FBX) |
+| **Windows x64 Build** | PASS | `Result=Succeeded`, `Errors=0`, `Warnings=0`, `SizeBytes=103344391` (~103.3 MB) |
 | **CI Guard (`ci_unity_guard.py`)** | PASS | Toàn bộ C#, `.meta`, `manifest.json`, code fences & hygiene sạch |
 | **6 Trục Visual & Audio** | ĐẠT | 0 `Default-Material`, 10 cầu thủ khớp nối + visor, ACES/Bloom/Fog, 8 SFX procedural + Crowd loop, Power Bar đáy + trên đầu, Radar/Title/Pause/Online shell |
 | **Online 1v1 (NGO `2.14.0`)** | ĐẠT | `GlobalObjectIdHash` hợp lệ (`4280375971`), `runInBackground = true`, Host spawn & đồng bộ tỷ số/HUD/Camera/Radar |

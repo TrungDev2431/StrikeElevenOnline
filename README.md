@@ -4,6 +4,7 @@ Vertical Slice game bóng đá 3D góc nhìn Broadcast **5v5** lấy cảm hứn
 
 - Tài liệu thiết kế & full code hướng dẫn từng bước: [huongdanlamgame_fco.md](huongdanlamgame_fco.md)
 - Tài liệu quyết định mạng NGO 2.14.0 (1v1 Online): [StrikeElevenOnline/NETWORKING.md](StrikeElevenOnline/NETWORKING.md)
+- File nguồn Blender 5.3.1 chỉnh sửa được: [BlenderSource/StrikeEleven_Assets.blend](BlenderSource/StrikeEleven_Assets.blend) (xuất 5 model `.fbx` vào `StrikeElevenOnline/Assets/_Project/Models/`)
 - Định hướng tài nguyên: **100% miễn phí / CC0 / mã nguồn mở** (Unity Personal, NGO 2.14.0, Blender, Kenney, Quaternius, Mixamo, Poly Haven, Freesound CC0, Google Fonts).
 
 ---
@@ -29,6 +30,7 @@ Vertical Slice game bóng đá 3D góc nhìn Broadcast **5v5** lấy cảm hứn
    - `feat/phase-6a-stadium-gameplay` — Sân vận động 4 phía, cầu thủ 10 khớp, Lob/`Q+W`/Jockey, Radar, Replay, Title/Pause shell
    - `feat/phase-6b-online-ngo` — NGO `2.14.0` Listen Server 1v1 + `NETWORKING.md`
    - `feat/phase-7-final-polish` — 8 procedural SFX + crowd loop, Overhead Power Bar, `ARROWS ↔ WASD` toggle, Prefabs, `runInBackground = true`, đồng bộ tài liệu (`22/22` EditMode, `9/9` PlayMode, `0 Errors/0 Warnings`)
+   - `feat/phase-8-blender-3d-assets` — 5 model `.fbx` Blender 5.3.1 (bóng 32 múi, khung thành + lưới cong, cầu thủ 6 khớp, khán đài có mái che, cột đèn pha LED) + `StrikeEleven_Assets.blend` (`22/22` EditMode, `10/10` PlayMode, `0 Errors/0 Warnings`, `103.3 MB`)
 3. Chạy kiểm tra nhanh trước khi push:
    ```powershell
    python scripts/ci_unity_guard.py
