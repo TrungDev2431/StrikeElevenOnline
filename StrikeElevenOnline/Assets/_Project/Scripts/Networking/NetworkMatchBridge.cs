@@ -97,7 +97,7 @@ namespace StrikeEleven.Networking
                     _ball.OnBallKicked += HandleBallKicked;
                 }
                 PushServerHudState(force: true);
-                _hud?.SetOnlineStatus("Hosting on port 7777 — Waiting for Player 2...");
+                _hud?.SetOnlineStatus(VietnameseStrings.OnlineHosting);
             }
             else if (IsClient)
             {
@@ -109,7 +109,7 @@ namespace StrikeEleven.Networking
                 SetSquadKinematic(_awayTeam, true);
 
                 _hud?.HideTitleMenu();
-                _hud?.SetOnlineStatus("Connected! Controlling Away (Red)");
+                _hud?.SetOnlineStatus(VietnameseStrings.OnlineClientConnected);
                 _cameraTarget?.SetTrackedTeam(_awayTeam);
 
                 HomeScore.OnValueChanged += OnHudVarChangedInt;
@@ -164,7 +164,7 @@ namespace StrikeEleven.Networking
 
             _awayTeam?.SetHumanMode(true, _remoteAwayBrain);
             RemotePlayerConnected.Value = true;
-            _hud?.SetOnlineStatus("Player 2 connected! 1v1 Live");
+            _hud?.SetOnlineStatus(VietnameseStrings.OnlineP2Joined);
         }
 
         private void HandleServerClientDisconnected(ulong clientId)
@@ -174,7 +174,7 @@ namespace StrikeEleven.Networking
 
             _awayTeam?.SetHumanMode(false, null);
             RemotePlayerConnected.Value = false;
-            _hud?.SetOnlineStatus("Player 2 left — Away reverted to AI");
+            _hud?.SetOnlineStatus(VietnameseStrings.OnlineP2Left);
         }
 
         private void HandleGoalScored(TeamSide scoringTeam)
@@ -356,7 +356,7 @@ namespace StrikeEleven.Networking
             float chargeNorm = _clientChargeAction != PlayerInputBrain.ChargeAction.None
                 ? Mathf.Clamp01(_clientChargeTimer / maxCharge)
                 : 0f;
-            _hud?.UpdateClientPlayerHud(activeAwayTransform, _clientChargeAction != PlayerInputBrain.ChargeAction.None, chargeNorm, _localInput.IsFinesseModifierHeld);
+            _hud?.UpdateClientPlayerHud(activeAwayTransform, _clientChargeAction != PlayerInputBrain.ChargeAction.None, chargeNorm, _localInput.IsFinesseModifierHeld, _clientChargeAction);
 
             if (switchPressed && !awayHasBall) _clientPendingSwitch = true;
             if (switchReleased)
@@ -376,9 +376,11 @@ namespace StrikeEleven.Networking
                 {
                     if (_localInput.WasShootPressed())
                     {
-                        _clientChargeAction = _localInput.IsFinesseModifierHeld
-                            ? PlayerInputBrain.ChargeAction.FinesseShot
-                            : PlayerInputBrain.ChargeAction.Shot;
+                        _clientChargeAction = _localInput.IsPowerShotModifierHeld
+                            ? PlayerInputBrain.ChargeAction.PowerDriveShot
+                            : _localInput.IsFinesseModifierHeld
+                                ? PlayerInputBrain.ChargeAction.FinesseShot
+                                : PlayerInputBrain.ChargeAction.Shot;
                         _clientChargeTimer = 0f;
                     }
                     else if (_localInput.WasLobPressed())
@@ -435,6 +437,7 @@ namespace StrikeEleven.Networking
             pkt.SetFlag(NetworkPlayerInput.FlagTacklePressed, _clientPendingTackle);
             pkt.SetFlag(NetworkPlayerInput.FlagFinesseHeld, _localInput.IsFinesseModifierHeld);
             pkt.SetFlag(NetworkPlayerInput.FlagIsCharging, _clientChargeAction != PlayerInputBrain.ChargeAction.None);
+            pkt.SetFlag(NetworkPlayerInput.FlagPowerShotHeld, _localInput.IsPowerShotModifierHeld);
 
             _clientPendingSwitch = false;
             _clientPendingTackle = false;
@@ -454,6 +457,8 @@ namespace StrikeEleven.Networking
                 PlayerInputBrain.ChargeAction.LobPass => !_localInput.IsLobHeld(),
                 PlayerInputBrain.ChargeAction.Shot => !_localInput.IsShootHeld(),
                 PlayerInputBrain.ChargeAction.FinesseShot => !_localInput.IsShootHeld(),
+                PlayerInputBrain.ChargeAction.PowerDriveShot => !_localInput.IsShootHeld(),
+                PlayerInputBrain.ChargeAction.LowDrivenShot => !_localInput.IsShootHeld(),
                 _ => true
             };
         }

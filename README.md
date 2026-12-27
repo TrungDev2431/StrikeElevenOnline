@@ -4,17 +4,18 @@ Vertical Slice game bóng đá 3D góc nhìn Broadcast **5v5** lấy cảm hứn
 
 - Tài liệu thiết kế & full code hướng dẫn từng bước: [huongdanlamgame_fco.md](huongdanlamgame_fco.md)
 - Tài liệu quyết định mạng NGO 2.14.0 (1v1 Online): [StrikeElevenOnline/NETWORKING.md](StrikeElevenOnline/NETWORKING.md)
-- File nguồn Blender 5.3.1 chỉnh sửa được: [BlenderSource/StrikeEleven_Assets.blend](BlenderSource/StrikeEleven_Assets.blend) (xuất 5 model `.fbx` vào `StrikeElevenOnline/Assets/_Project/Models/`)
-- Định hướng tài nguyên: **100% miễn phí / CC0 / mã nguồn mở** (Unity Personal, NGO 2.14.0, Blender, Kenney, Quaternius, Mixamo, Poly Haven, Freesound CC0, Google Fonts).
+- File nguồn Blender 5.3.1 chỉnh sửa được: [BlenderSource/StrikeEleven_Assets.blend](BlenderSource/StrikeEleven_Assets.blend) (xuất **8 model `.fbx`** vào `StrikeElevenOnline/Assets/_Project/Models/`)
+- Bản quyền tài nguyên miễn phí (CC0 / SIL OFL 1.1): [CREDITS.md](CREDITS.md)
+- Định hướng tài nguyên: **100% miễn phí / CC0 / mã nguồn mở** (Unity Personal, NGO 2.14.0, Blender, Poly Haven CC0, Google Fonts Be Vietnam Pro OFL, Mixamo/Quaternius/MPFB2).
 
 ---
 
 ## Chơi nhanh (Offline 5v5 & Online 1v1)
 
-- **File chạy:** `StrikeElevenOnline/Builds/StrikeElevenOnline.exe` (`1280×720` Windowed, `runInBackground = true`).
-- **Offline 5v5:** Chọn **PLAY VS AI (5v5)**. Hỗ trợ chuyển đổi phím **`CONTROLS: ARROWS ↔ WASD`** trực tiếp trong Title/Pause Menu:
-  - Mặc định FC Online PC (`Arrows`): `E`/`Shift` Sprint · `C` Jockey · `Q` Đổi người/Gọi chạy chỗ · `A` Tạt/Lob · `S` Chuyền sệt · `W` Chọc khe · `Q+W` Chọc khe bổng · `D` Sút/Xoạc · `Z+D` Cứa lòng · `ESC` Tạm dừng · `Space`/`Enter` Bỏ qua Replay.
-- **Online 1v1 (2 cửa sổ hoặc LAN):** Mở 2 bản `StrikeElevenOnline.exe` → Cửa sổ 1 chọn **ONLINE 1v1 → HOST MATCH (PORT 7777)** → Cửa sổ 2 giữ `127.0.0.1` (hoặc nhập IP LAN Host) chọn **JOIN MATCH**.
+- **File chạy:** `StrikeElevenOnline/Builds/StrikeElevenOnline.exe` (`1280×720` Windowed, `runInBackground = true`). **Lưu ý:** chạy trực tiếp trong thư mục `Builds/` (hoặc copy kèm `UnityPlayer.dll`, `UnityCrashHandler64.exe`, `StrikeElevenOnline_Data/`, `MonoBleedingEdge/`, `D3D12/`).
+- **Offline 5v5:** Chọn **CHƠI VỚI MÁY (5v5)**. Giao diện 100% tiếng Việt kèm nút **`HƯỚNG DẪN & PHÍM TẮT`** (3 cột) và đổi phím **`MŨI TÊN ↔ WASD`**:
+  - Mặc định FC Online PC (`Mũi tên`): `E`/`Shift` Sprint (nhấp đúp **Knock-On**) · `C` Kèm người/Rê chậm · `Q` Đổi người/Gọi chạy chỗ · `A` Tạt/Lob · `S` Chuyền sệt · `W` Chọc khe · `Q+W` Chọc khe bổng · `D` Sút thường/Xoạc · **`F+D` Sút mạnh (`FD`)** · **`Z+D` Cứa lòng (`ZD`)** · **`D+D` Sút sệt (`DD`)** · `ESC` Tạm dừng · `Space`/`Enter` Bỏ qua Replay & Lễ trao cúp.
+- **Online 1v1 (2 cửa sổ hoặc LAN):** Mở 2 bản `StrikeElevenOnline.exe` → Cửa sổ 1 chọn **ĐẤU ONLINE 1v1 → TẠO PHÒNG (CỔNG 7777)** → Cửa sổ 2 giữ `127.0.0.1` (hoặc nhập IP LAN Host) chọn **VÀO PHÒNG**.
 
 ---
 
@@ -31,7 +32,8 @@ Vertical Slice game bóng đá 3D góc nhìn Broadcast **5v5** lấy cảm hứn
    - `feat/phase-6b-online-ngo` — NGO `2.14.0` Listen Server 1v1 + `NETWORKING.md`
    - `feat/phase-7-final-polish` — 8 procedural SFX + crowd loop, Overhead Power Bar, `ARROWS ↔ WASD` toggle, Prefabs, `runInBackground = true`, đồng bộ tài liệu (`22/22` EditMode, `9/9` PlayMode, `0 Errors/0 Warnings`)
    - `feat/phase-8-blender-3d-assets` — 5 model `.fbx` Blender 5.3.1 (bóng 32 múi, khung thành + lưới cong, cầu thủ 6 khớp, khán đài có mái che, cột đèn pha LED) + `StrikeEleven_Assets.blend` (`22/22` EditMode, `10/10` PlayMode, `0 Errors/0 Warnings`, `103.3 MB`)
-   - `feat/phase-9-senior-eng-audit` — Dọn rác starter template URP, Zero-GC hot loops, Audio Floor (9 SFX + sliders `SFX`/`Crowd` + `-6 dB` pause ducking + migration JSON), Clean Game Shell (`GameplayHudRoot`, `ScreenFadeOverlay`, `FullTimeMainMenuButton`, `raycastTarget = false`), nâng cấp `ci_unity_guard.py` (`24/24` EditMode, `11/11` PlayMode, `0 Errors/0 Warnings`, `103.3 MB`)
+   - `feat/phase-9-senior-eng-audit` — Dọn rác starter template URP, Zero-GC hot loops, Audio Floor (9 SFX + sliders `SFX`/`Crowd` + `-6 dB` pause ducking + migration JSON), Clean Game Shell (`GameplayHudRoot`, `ScreenFadeOverlay`, `FullTimeMainMenuButton`, `raycastTarget = false`), nâng cấp `ci_unity_guard.py` (`24/24` EditMode, `11/11` PlayMode, `0 Errors/0 Warnings`, `103.3 MB`, CI `main` xanh)
+   - `feat/phase-10-gen2-football` — Nâng cấp Thế hệ 2: Bóng tách rời (Touch-Based Dribbling, Knock-On, 1-Touch Buffer), skill `FD`/`ZD`/`DD`, cầu thủ 14 khớp gập gối/khuỷu tay + Banking, khán giả hình người 3D GPU-Instanced + Mexican Wave, cỏ & HDRI PBR CC0, Việt hóa 100% (`BeVietnamPro_VI_SDF`) + Hướng dẫn 3 cột, Bàn thắng Vàng & Lễ Trao Cúp Vô Địch (`30/30` EditMode, `15/15` PlayMode, `0 Errors/0 Warnings`, `107.5 MB`)
 3. Chạy kiểm tra nhanh trước khi push:
    ```powershell
    python scripts/ci_unity_guard.py

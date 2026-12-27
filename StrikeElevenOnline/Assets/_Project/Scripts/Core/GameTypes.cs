@@ -24,7 +24,9 @@ namespace StrikeEleven.Core
         Playing = 2,
         GoalCelebration = 3,
         ResetPositions = 4,
-        FullTime = 5
+        FullTime = 5,
+        TrophyCeremony = 6,
+        GoldenGoal = 7
     }
 
     public enum KickType
@@ -36,7 +38,16 @@ namespace StrikeEleven.Core
         GkClear = 4,
         TackleDeflect = 5,
         LobPass = 6,
-        LoftedThroughBall = 7
+        LoftedThroughBall = 7,
+        PowerDriveFD = 8,
+        LowDrivenDD = 9
+    }
+
+    public enum BallControlMode
+    {
+        FreeBall = 0,
+        TouchDribble = 1,
+        GkHands = 2
     }
 
     public enum PitchBoundsMode

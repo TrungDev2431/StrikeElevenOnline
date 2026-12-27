@@ -18,21 +18,37 @@ MonoBehaviour:
   AirDamping: 0.28
   AngularDamping: 1.1
   GroundCheckHeight: 0.3
-  MagnusCoefficient: 0.085
-  MaxSpeed: 32
-  MaxSpinRadPerSec: 28
+  MagnusCoefficient: 0.105
+  MaxSpeed: 44
+  MaxSpinRadPerSec: 32
   DribbleOffsetForward: 0.85
   DribbleSpringStiffness: 58
   DribbleSpringDamping: 9.5
   DribbleMaxStretch: 2.1
-  KickImmunitySeconds: 0.25
+  TouchStrideInterval: 0.28
+  TouchLeadJockey: 0.62
+  TouchLeadJog: 1.05
+  TouchLeadSprint: 1.58
+  TouchLeadKnockOn: 2.55
+  SoftControlMaxDistance: 2.15
+  KnockOnMaxDistance: 3.1
+  FirstTouchDamping: 0.32
+  KickImmunitySeconds: 0.22
   TackleStealImmunitySeconds: 0.35
   MinPassSpeed: 10.5
   MaxPassSpeed: 20.5
   MinThroughSpeed: 12.5
   MaxThroughSpeed: 23.5
+  MinLobSpeed: 12
+  MaxLobSpeed: 20
+  LobUpwardRatio: 0.58
+  JockeySpeedMultiplier: 0.72
   MinShotSpeed: 18.5
   MaxShotSpeed: 31
-  FinesseSpeedMultiplier: 0.89
-  FinesseSpinRadPerSec: 22
-  TrailMinSpeed: 13.5
+  PowerDriveMinSpeed: 28
+  PowerDriveMaxSpeed: 42
+  PowerDriveKnuckleStrength: 3.2
+  LowDrivenMaxHeightVel: 0.85
+  FinesseSpeedMultiplier: 0.9
+  FinesseSpinRadPerSec: 26
+  TrailMinSpeed: 11.5

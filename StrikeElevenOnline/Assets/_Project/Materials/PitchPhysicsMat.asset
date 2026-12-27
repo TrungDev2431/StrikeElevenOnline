@@ -8,8 +8,8 @@ PhysicsMaterial:
   m_PrefabAsset: {fileID: 0}
   m_Name: PitchPhysicsMat
   serializedVersion: 2
-  m_DynamicFriction: 0.45
-  m_StaticFriction: 0.4
-  m_Bounciness: 0.15
+  m_DynamicFriction: 0.48
+  m_StaticFriction: 0.42
+  m_Bounciness: 0.14
   m_FrictionCombine: 0
   m_BounceCombine: 0

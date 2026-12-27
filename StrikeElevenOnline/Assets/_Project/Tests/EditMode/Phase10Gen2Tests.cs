@@ -1,0 +1,207 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using StrikeEleven.Ball;
+using StrikeEleven.Config;
+using StrikeEleven.Core;
+using StrikeEleven.Networking;
+using StrikeEleven.Player;
+using StrikeEleven.UI;
+using Unity.Collections;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace StrikeEleven.Tests.EditMode
+{
+    public class Phase10Gen2Tests
+    {
+        private class StubTeam : ITeamContext
+        {
+            public TeamSide Side { get; set; }
+            public bool IsMatchPlayable => true;
+            public List<PlayerAgent> List { get; } = new List<PlayerAgent>();
+            public IReadOnlyList<PlayerAgent> Players => List;
+            public PlayerAgent BallCarrier { get; set; }
+            public void NotifyPassSent(PlayerAgent receiver) { }
+            public void NotifyPossessionGained(PlayerAgent owner) { }
+            public bool SwitchToBestDefender(PlayerAgent exclude = null) => false;
+            public bool CommandTeammateForwardRun(PlayerAgent carrier, Vector3 aimDir) => false;
+        }
+
+        private readonly List<Object> _created = new List<Object>();
+        private PitchConfigSO _pitch;
+        private BallPhysicsConfigSO _ballCfg;
+        private PlayerStatsSO _stats;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _pitch = ScriptableObject.CreateInstance<PitchConfigSO>();
+            _ballCfg = ScriptableObject.CreateInstance<BallPhysicsConfigSO>();
+            _stats = ScriptableObject.CreateInstance<PlayerStatsSO>();
+            _created.Add(_pitch);
+            _created.Add(_ballCfg);
+            _created.Add(_stats);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            for (int i = _created.Count - 1; i >= 0; i--)
+            {
+                if (_created[i] != null) Object.DestroyImmediate(_created[i]);
+            }
+            _created.Clear();
+        }
+
+        private (PlayerAgent kicker, BallPhysics ball) CreateKickerAndBall(Vector3 ballOffset)
+        {
+            var ballGo = new GameObject("Ball_10");
+            ballGo.transform.position = ballOffset;
+            var ball = ballGo.AddComponent<BallPhysics>();
+            ball.Configure(_ballCfg, _pitch, null, null);
+            _created.Add(ballGo);
+
+            var home = new StubTeam { Side = TeamSide.Home };
+            var away = new StubTeam { Side = TeamSide.Away };
+            var kGo = new GameObject("Kicker_10");
+            kGo.transform.position = Vector3.zero;
+            var kicker = kGo.AddComponent<PlayerAgent>();
+            kicker.Initialize(TeamSide.Home, PlayerRole.Forward, home, away, ball, _pitch, _ballCfg, _stats, null, null, null, null);
+            home.List.Add(kicker);
+            _created.Add(kGo);
+            return (kicker, ball);
+        }
+
+        [Test]
+        public void KnockOn_PropelsBallForwardIndependentlyWithSpin()
+        {
+            var (kicker, ball) = CreateKickerAndBall(new Vector3(0.8f, 0.24f, 0f));
+            ball.SetOwner(kicker, 0f);
+            Assert.AreEqual(BallControlMode.TouchDribble, ball.ControlMode);
+
+            ball.TriggerKnockOn(kicker, Vector3.right);
+            Assert.IsTrue(ball.IsKnockOnActive);
+            Assert.Greater(ball.Velocity.x, 10f);
+            Assert.Greater(ball.Body.angularVelocity.sqrMagnitude, 1f);
+        }
+
+        [Test]
+        public void ShootingSkills_FD_FasterThanNormal_ZD_SteersByAim_DD_StaysLow()
+        {
+            var (kicker, ball) = CreateKickerAndBall(new Vector3(0.75f, 0.24f, 0f));
+
+            ball.SetOwner(kicker, 0f);
+            Assert.IsTrue(kicker.Actions.ExecutePowerShot(Vector3.right, 0.85f));
+            float normalSpeed = ball.Velocity.magnitude;
+
+            ball.ResetTo(new Vector3(0.75f, 0.24f, 0f));
+            ball.SetOwner(kicker, 0f);
+            Assert.IsTrue(kicker.Actions.ExecutePowerDriveShot(Vector3.right, 0.85f));
+            float fdSpeed = ball.Velocity.magnitude;
+            Assert.AreEqual(KickType.PowerDriveFD, ball.LastKickType);
+            Assert.Greater(fdSpeed, normalSpeed + 6f, "FD Power Drive must be noticeably faster than normal D shot.");
+
+            ball.ResetTo(new Vector3(0.75f, 0.24f, 0f));
+            ball.SetOwner(kicker, 0f);
+            Assert.IsTrue(kicker.Actions.ExecuteLowDrivenShot(Vector3.right, 0.9f));
+            Assert.AreEqual(KickType.LowDrivenDD, ball.LastKickType);
+            Assert.LessOrEqual(ball.Velocity.y, 1.0f, "DD Low Driven shot must stay low along the turf.");
+
+            ball.ResetTo(new Vector3(0.75f, 0.24f, 0f));
+            ball.SetOwner(kicker, 0f);
+            Assert.IsTrue(kicker.Actions.ExecuteFinesseShot(new Vector3(1f, 0f, -0.8f), 0.75f));
+            float spinLeftCorner = ball.Body.angularVelocity.y;
+
+            ball.ResetTo(new Vector3(0.75f, 0.24f, 0f));
+            ball.SetOwner(kicker, 0f);
+            Assert.IsTrue(kicker.Actions.ExecuteFinesseShot(new Vector3(1f, 0f, 0.8f), 0.75f));
+            float spinRightCorner = ball.Body.angularVelocity.y;
+
+            Assert.Less(spinLeftCorner * spinRightCorner, 0f, "ZD Finesse spin must flip direction based on aimed corner.");
+        }
+
+        [Test]
+        public void OneTouchBuffer_ExecutesWhenLooseBallInStrikingRange()
+        {
+            var (kicker, ball) = CreateKickerAndBall(new Vector3(1.1f, 0.24f, 0f));
+            var brainGo = new GameObject("Brain_10");
+            var brain = brainGo.AddComponent<PlayerInputBrain>();
+            _created.Add(brainGo);
+            kicker.SetBrain(brain);
+
+            Assert.IsFalse(kicker.HasBall);
+            Assert.IsTrue(kicker.Actions.CanStrikeBall, "Loose ball at 1.1m should allow 1-touch strike.");
+            brain.TriggerBufferedActionForTest(PlayerInputBrain.ChargeAction.PowerDriveShot, 0.8f, Vector3.right);
+            Assert.AreEqual(KickType.PowerDriveFD, ball.LastKickType);
+            Assert.Greater(ball.Velocity.x, 25f);
+        }
+
+        [Test]
+        public void ProceduralSfxFactory_GeneratesAll11ValidClips()
+        {
+            AudioClip[] clips =
+            {
+                ProceduralSfxFactory.CreateWhistleClip(),
+                ProceduralSfxFactory.CreateKickClip(),
+                ProceduralSfxFactory.CreateFinesseWhooshClip(),
+                ProceduralSfxFactory.CreateTackleSlideClip(),
+                ProceduralSfxFactory.CreatePostClangClip(),
+                ProceduralSfxFactory.CreateGoalCheerClip(),
+                ProceduralSfxFactory.CreateCountdownBeepClip(),
+                ProceduralSfxFactory.CreateCrowdAmbienceLoopClip(),
+                ProceduralSfxFactory.CreateUiClickClip(),
+                ProceduralSfxFactory.CreatePowerShotBoomClip(),
+                ProceduralSfxFactory.CreateVictoryFanfareClip()
+            };
+
+            foreach (AudioClip clip in clips)
+            {
+                Assert.IsNotNull(clip);
+                _created.Add(clip);
+                Assert.Greater(clip.samples, 0);
+                float[] data = new float[clip.samples];
+                Assert.IsTrue(clip.GetData(data, 0));
+                float peak = 0f;
+                for (int i = 0; i < data.Length; i++) peak = Mathf.Max(peak, Mathf.Abs(data[i]));
+                Assert.Greater(peak, 0.01f, $"Clip {clip.name} appears silent.");
+            }
+        }
+
+        [Test]
+        public void VietnameseStrings_AndTrophiesWonProfile_AreValid()
+        {
+            Assert.IsTrue(VietnameseStrings.FullVietnameseCharset.Contains("Ơ"));
+            Assert.IsTrue(VietnameseStrings.FullVietnameseCharset.Contains("Ư"));
+            Assert.IsTrue(VietnameseStrings.FullVietnameseCharset.Contains("Đ"));
+            Assert.IsTrue(VietnameseStrings.FullVietnameseCharset.Contains("Ệ"));
+            VietnameseStrings.GetGuideColumns(false, out string c1, out string c2, out string c3);
+            Assert.IsTrue(c3.Contains("FD") && c3.Contains("ZD"));
+
+            var p = new LocalCareerProfileData();
+            LocalCareerProfile.RecordMatchResult(p, 2, 0);
+            Assert.AreEqual(1, p.TrophiesWon);
+            var copy = LocalCareerProfile.Deserialize(LocalCareerProfile.Serialize(p));
+            Assert.AreEqual(1, copy.TrophiesWon);
+        }
+
+        [Test]
+        public void NetworkPlayerInput_RoundTripsPowerDriveFlag()
+        {
+            var src = new NetworkPlayerInput
+            {
+                Move = Vector2.right,
+                ReleasedAction = (byte)PlayerInputBrain.ChargeAction.PowerDriveShot,
+                ReleasedPower01 = 0.9f
+            };
+            src.SetFlag(NetworkPlayerInput.FlagPowerShotHeld, true);
+
+            using var writer = new FastBufferWriter(128, Allocator.Temp);
+            writer.WriteValueSafe(src);
+            using var reader = new FastBufferReader(writer, Allocator.Temp);
+            reader.ReadValueSafe(out NetworkPlayerInput dst);
+
+            Assert.IsTrue(dst.PowerShotHeld);
+            Assert.AreEqual((byte)PlayerInputBrain.ChargeAction.PowerDriveShot, dst.ReleasedAction);
+        }
+    }
+}

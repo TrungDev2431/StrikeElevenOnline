@@ -174,7 +174,13 @@ namespace StrikeEleven.Networking
                     _agent.Actions.ExecutePowerShot(_lastAimDir, power01);
                     break;
                 case PlayerInputBrain.ChargeAction.FinesseShot:
-                    _agent.Actions.ExecuteFinesseShot(power01);
+                    _agent.Actions.ExecuteFinesseShot(_lastAimDir, power01);
+                    break;
+                case PlayerInputBrain.ChargeAction.PowerDriveShot:
+                    _agent.Actions.ExecutePowerDriveShot(_lastAimDir, power01);
+                    break;
+                case PlayerInputBrain.ChargeAction.LowDrivenShot:
+                    _agent.Actions.ExecuteLowDrivenShot(_lastAimDir, power01);
                     break;
             }
         }

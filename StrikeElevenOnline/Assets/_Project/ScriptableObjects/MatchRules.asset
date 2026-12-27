@@ -15,8 +15,13 @@ MonoBehaviour:
   MatchDurationSeconds: 180
   CountdownSeconds: 2.5
   GoalCelebrationSeconds: 2.8
+  TrophyCeremonySeconds: 7.5
+  EnableGoldenGoalOnDraw: 1
+  GoldenGoalDurationSeconds: 45
   HitStopSeconds: 0.045
   HitStopTimeScale: 0.12
   HeavyShotImpulse: 0.35
+  PowerDriveImpulse: 0.62
+  PowerDriveHitStopSeconds: 0.065
   GoalImpulse: 0.85
   PostHitImpulse: 0.45

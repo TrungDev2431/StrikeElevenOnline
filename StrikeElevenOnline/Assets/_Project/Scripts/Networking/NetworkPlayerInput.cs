@@ -12,6 +12,7 @@ namespace StrikeEleven.Networking
         public const ushort FlagTacklePressed = 1 << 4;
         public const ushort FlagFinesseHeld = 1 << 5;
         public const ushort FlagIsCharging = 1 << 6;
+        public const ushort FlagPowerShotHeld = 1 << 7;
 
         public Vector2 Move;
         public ushort Flags;
@@ -26,6 +27,7 @@ namespace StrikeEleven.Networking
         public bool TacklePressed => (Flags & FlagTacklePressed) != 0;
         public bool FinesseHeld => (Flags & FlagFinesseHeld) != 0;
         public bool IsCharging => (Flags & FlagIsCharging) != 0;
+        public bool PowerShotHeld => (Flags & FlagPowerShotHeld) != 0;
 
         public void SetFlag(ushort flag, bool value)
         {

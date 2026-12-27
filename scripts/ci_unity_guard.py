@@ -354,17 +354,25 @@ def check_senior_architecture(project_root: Path, errors: list[str], notes: list
         "StylizedPlayer_3D.fbx",
         "StadiumStand_Canopy.fbx",
         "FloodlightTower_3D.fbx",
+        "SpectatorHumanoid_3D.fbx",
+        "ChampionshipTrophy_3D.fbx",
+        "ChampionPodium_3D.fbx",
     ]
     for fname in required_models:
         if not (project_root / "Assets/_Project/Models" / fname).is_file():
             errors.append(f"Missing Blender FBX model: Assets/_Project/Models/{fname}")
+
+    required_fonts = ["BeVietnamPro-Bold.ttf", "BeVietnamPro-Regular.ttf"]
+    for fname in required_fonts:
+        if not (project_root / "Assets/_Project/Fonts" / fname).is_file():
+            errors.append(f"Missing Vietnamese font: Assets/_Project/Fonts/{fname}")
 
     required_prefabs = ["Ball.prefab", "Player_Home.prefab", "Player_Away.prefab"]
     for fname in required_prefabs:
         if not (project_root / "Assets/_Project/Prefabs" / fname).is_file():
             errors.append(f"Missing reusable prefab: Assets/_Project/Prefabs/{fname}")
 
-    notes.append("Senior architecture OK: clean Assets/, 4 asmdefs, 5 FBX models, 3 prefabs")
+    notes.append("Senior architecture OK: clean Assets/, 4 asmdefs, 8 FBX models, VI fonts, 3 prefabs")
 
 
 def write_step_summary(errors: list[str], notes: list[str]) -> None:

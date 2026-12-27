@@ -215,5 +215,76 @@ namespace StrikeEleven.Core
             clip.SetData(data, 0);
             return clip;
         }
+
+        public static AudioClip CreatePowerShotBoomClip()
+        {
+            float duration = 0.28f;
+            int samples = Mathf.CeilToInt(SampleRate * duration);
+            float[] data = new float[samples];
+            var rng = new System.Random(89);
+            float prev = 0f;
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)SampleRate;
+                float subEnv = Mathf.Exp(-t * 14f);
+                float subFreq = Mathf.Lerp(145f, 36f, Mathf.Clamp01(t / 0.16f));
+                float boom = Mathf.Sin(2f * Mathf.PI * subFreq * t) * 0.85f * subEnv;
+
+                float crackEnv = Mathf.Exp(-t * 42f);
+                float raw = (float)rng.NextDouble() * 2f - 1f;
+                prev = prev * 0.35f + raw * 0.65f;
+                float crack = prev * 0.55f * crackEnv;
+
+                data[i] = Mathf.Clamp(boom + crack, -0.95f, 0.95f) * 0.85f;
+            }
+
+            AudioClip clip = AudioClip.Create("SFX_PowerShotBoom", samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        public static AudioClip CreateVictoryFanfareClip()
+        {
+            float duration = 2.6f;
+            int samples = Mathf.CeilToInt(SampleRate * duration);
+            float[] data = new float[samples];
+            // Triumphant brass-like melody: C4-E4-G4-C5 chord swell
+            float[][] notes =
+            {
+                new[] { 261.63f, 329.63f },
+                new[] { 329.63f, 392.00f },
+                new[] { 392.00f, 523.25f },
+                new[] { 261.63f, 329.63f, 392.00f, 523.25f }
+            };
+            float[] starts = { 0.0f, 0.32f, 0.64f, 0.96f };
+            float[] ends = { 0.34f, 0.66f, 0.98f, 2.6f };
+            var rng = new System.Random(101);
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)SampleRate;
+                float brass = 0f;
+                for (int n = 0; n < notes.Length; n++)
+                {
+                    if (t < starts[n] || t > ends[n]) continue;
+                    float local = t - starts[n];
+                    float dur = ends[n] - starts[n];
+                    float env = Mathf.Clamp01(local / 0.04f) * Mathf.Clamp01((dur - local) / 0.25f);
+                    float chord = 0f;
+                    foreach (float f in notes[n])
+                    {
+                        chord += (Mathf.Sin(2f * Mathf.PI * f * t) * 0.65f + Mathf.Sin(4f * Mathf.PI * f * t) * 0.20f) / notes[n].Length;
+                    }
+                    brass += chord * env * 0.42f;
+                }
+                float crowd = ((float)rng.NextDouble() * 2f - 1f) * 0.08f * Mathf.Clamp01(t / 0.3f) * Mathf.Clamp01((duration - t) / 0.6f);
+                data[i] = Mathf.Clamp(brass + crowd, -0.95f, 0.95f);
+            }
+
+            AudioClip clip = AudioClip.Create("SFX_VictoryFanfare", samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
     }
 }

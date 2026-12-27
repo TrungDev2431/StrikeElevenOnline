@@ -14,18 +14,26 @@ namespace StrikeEleven.Config
         public float GroundCheckHeight = 0.30f;
 
         [Header("Hieu ung Magnus & Gioi han")]
-        public float MagnusCoefficient = 0.085f;
-        public float MaxSpeed = 32f;
-        public float MaxSpinRadPerSec = 28f;
+        public float MagnusCoefficient = 0.105f;
+        public float MaxSpeed = 44f;
+        public float MaxSpinRadPerSec = 32f;
 
-        [Header("Soft-Spring Dribble Anchor")]
+        [Header("Touch-Based Decoupled Dribble (10A)")]
         public float DribbleOffsetForward = 0.85f;
         public float DribbleSpringStiffness = 58f;
         public float DribbleSpringDamping = 9.5f;
         public float DribbleMaxStretch = 2.1f;
+        public float TouchStrideInterval = 0.28f;
+        public float TouchLeadJockey = 0.62f;
+        public float TouchLeadJog = 1.05f;
+        public float TouchLeadSprint = 1.58f;
+        public float TouchLeadKnockOn = 2.55f;
+        public float SoftControlMaxDistance = 2.15f;
+        public float KnockOnMaxDistance = 3.10f;
+        public float FirstTouchDamping = 0.32f;
 
         [Header("Possession Lockout")]
-        public float KickImmunitySeconds = 0.25f;
+        public float KickImmunitySeconds = 0.22f;
         public float TackleStealImmunitySeconds = 0.35f;
 
         [Header("Toc do Chuyen / Choc khe / Sut")]
@@ -38,11 +46,15 @@ namespace StrikeEleven.Config
         public float LobUpwardRatio = 0.58f;
         public float JockeySpeedMultiplier = 0.72f;
         public float MinShotSpeed = 18.5f;
-        public float MaxShotSpeed = 31.0f;
-        public float FinesseSpeedMultiplier = 0.89f;
-        public float FinesseSpinRadPerSec = 22.0f;
+        public float MaxShotSpeed = 30.5f;
+        public float PowerDriveMinSpeed = 28.0f;
+        public float PowerDriveMaxSpeed = 42.0f;
+        public float PowerDriveKnuckleStrength = 3.2f;
+        public float LowDrivenMaxHeightVel = 0.85f;
+        public float FinesseSpeedMultiplier = 0.90f;
+        public float FinesseSpinRadPerSec = 26.0f;
 
         [Header("Hieu ung hinh anh")]
-        public float TrailMinSpeed = 13.5f;
+        public float TrailMinSpeed = 11.5f;
     }
 }

@@ -16,7 +16,13 @@
 - [x] **Giai đoạn 6B (Post-MVP — Online 1v1 NGO)** — Tích hợp `com.unity.netcode.gameobjects@2.14.0` (`com.unity.transport@2.6.0`), `NetworkPlayerInput`, `NetworkInputBrain`, `NetworkMatchBridge`, `OnlineSessionController`, `NETWORKING.md`, `20/20` EditMode, `8/8` PlayMode, build Windows x64 `StrikeElevenOnline.exe` (`0 Errors`, `0 Warnings`, `103.1 MB`), `CI Guard PASSED` (`feat/phase-6b-online-ngo`, commit `9e44cc7`)
 - [x] **Giai đoạn 7 (Audit & Hoàn thiện)** — Rà soát toàn bộ guide: đủ 8 âm thanh procedural (`Whistle`, `Kick`, `FinesseWhoosh`, `TackleSlide`, `PostClang`, `GoalCheer`, `CountdownBeep`, `CrowdAmbience` loop), `OverheadPowerBar`, chuyển đổi phím `ARROWS ↔ WASD` lưu profile, đồng bộ Camera/Radar/HUD cho Client 1v1, `runInBackground = true` (`1280×720` Windowed), 3 Prefab tái sử dụng (`Ball.prefab`, `Player_Home.prefab`, `Player_Away.prefab`), `22/22` EditMode, `9/9` PlayMode, build Windows x64 (`0 Errors`, `0 Warnings`, `103.1 MB`), `CI Guard PASSED` (`feat/phase-7-final-polish`, commit `3a352da`)
 - [x] **Giai đoạn 8 (Blender 5.3.1 3D Assets)** — Tự dựng & kiểm duyệt hình ảnh 5 model `.fbx` trên Blender 5.3.1 (`SoccerBall_32Panel`, `GoalFrame_3D`, `StylizedPlayer_3D`, `StadiumStand_Canopy`, `FloodlightTower_3D`) + file gốc `BlenderSource/StrikeEleven_Assets.blend`, thay thế toàn bộ vào `Match5v5.unity` & Prefab, `22/22` EditMode, `10/10` PlayMode, build Windows x64 (`0 Errors`, `0 Warnings`, `103.3 MB`), `CI Guard PASSED` (`feat/phase-8-blender-3d-assets`, commit `f88a2dd`)
-- [x] **Giai đoạn 9 (Senior Game Engineering Audit & Optimization)** — Dọn rác starter template URP (`TutorialInfo`, `SampleScene`, `Readme.asset`), Zero-GC hot loops (`TeamManager`, `GoalReplayRecorder`, `MatchHUD`), Audio Floor 9 clip + `SFX`/`Crowd` sliders + `-6 dB` pause ducking + migration JSON, Clean Game Shell (`GameplayHudRoot`, `ScreenFadeOverlay`, `FullTimeMainMenuButton`, `raycastTarget = false`), nâng cấp `ci_unity_guard.py`, `24/24` EditMode, `11/11` PlayMode, build Windows x64 (`0 Errors`, `0 Warnings`, `103.3 MB`), `CI Guard PASSED` (`feat/phase-9-senior-eng-audit`)
+- [x] **Giai đoạn 9 (Senior Game Engineering Audit & Optimization)** — Dọn rác starter template URP (`TutorialInfo`, `SampleScene`, `Readme.asset`), Zero-GC hot loops (`TeamManager`, `GoalReplayRecorder`, `MatchHUD`), Audio Floor 9 clip + `SFX`/`Crowd` sliders + `-6 dB` pause ducking + migration JSON, Clean Game Shell (`GameplayHudRoot`, `ScreenFadeOverlay`, `FullTimeMainMenuButton`, `raycastTarget = false`), nâng cấp `ci_unity_guard.py` (git-index meta parity, xóa `Audio.meta` mồ côi), `24/24` EditMode, `11/11` PlayMode, build Windows x64 (`0 Errors`, `0 Warnings`, `103.3 MB`), GitHub Actions `main` **XANH** (`feat/phase-9-senior-eng-audit` → `main`, commits `317cda2`, `03edf45`)
+- [x] **Giai đoạn 10A (Vật lý Bóng Tách Rời & Chạm 1 Nhịp)** — Bỏ lò xo nam châm cứng (`ApplySoftSpringDribble`), chuyển sang Touch-Based Dribbling (`FreeBall` / `TouchDribble` / `GkHands`), `Knock-On` nhấp đúp `E`/`Shift`, First-Touch Cushioning, Input Buffer 1 chạm (`0.38s`) (`BallPhysics`, `PlayerAgent`, `PlayerInputBrain`, `BallActions`, `BallPhysicsConfigSO`)
+- [x] **Giai đoạn 10B (Bộ Skill Sút FC Online: `D`, `FD`, `ZD`, `DD`)** — Bổ sung `F+D` (`H+K` WASD) Sút Mạnh Uy Lực `FD` (`28–42 m/s`, Knuckleball, FOV zoom `-4°`, Hit-Stop `0.065s`, Trail cam-đỏ, SFX boom), nâng cấp `Z+D` Cứa Lòng nhận hướng `aimDirection` + Magnus cong rõ + Trail xanh ngọc, thêm `D+D` Sút Sệt `DD`, đồng bộ cả NGO 1v1, Power Bar đổi màu + nhãn skill tiếng Việt
+- [x] **Giai đoạn 10C (Nhân vật Thực tế, Khớp Chân Gập Gối & Chuyển động Mượt)** — Nâng cấp `StylizedPlayer_3D.fbx` trên Blender 5.3.1 lên mô hình giải phẫu **14 khớp** (`Left/RightElbowPivot`, `Left/RightKneePivot`, mặt có mắt/mũi/tóc, vai gọn, giày đinh), gập gối/khuỷu tay + xoay ngược chiều hông-vai + pose sút `FD`/`ZD`/`DD` & nâng cúp + `PlayerMotor` S-curve accel, `SmoothDampAngle`, Banking Roll `±14°`
+- [x] **Giai đoạn 10D (Khán giả Hình Người 3D GPU-Instanced & Đồ họa Sân PBR)** — Dựng `SpectatorHumanoid_3D.fbx` 3 biến thể (`Sit`, `Cheer`, `Scarf`), GPU Instancing (`Graphics.DrawMeshInstanced` zero-GC) + **Mexican Wave** (`Ambient` / `GoalWave` / `Championship`), cỏ PBR CC0 & Skybox HDRI CC0 từ Poly Haven (`CREDITS.md`)
+- [x] **Giai đoạn 10E (Việt hóa 100% Giao diện & Hướng dẫn Trực quan Tiếng Việt)** — Tích hợp Google Font OFL `Be Vietnam Pro` + `BeVietnamPro_VI_SDF.asset` (`2048×2048` dynamic SDF đủ dấu tiếng Việt), `VietnameseStrings.cs`, bảng `HƯỚNG DẪN & PHÍM TẮT` 3 cột tự đổi theo `Mũi tên ↔ WASD` và gợi ý ngữ cảnh động trong trận
+- [x] **Giai đoạn 10F (Phần kết Lễ Trao Cúp Vô Địch & Ăn Mừng Đăng Quang)** — Dựng `ChampionshipTrophy_3D.fbx` & `ChampionPodium_3D.fbx` trên Blender 5.3.1, `MatchState.GoldenGoal` khi hòa, `MatchState.TrophyCeremony` (`7.5s`, `Space` skip), `TrophyCeremonyController`, `CM_CeremonyCamera` xoay quỹ đạo, Đội trưởng nâng cúp, 4 trụ pháo hoa + nhạc kèn đăng quang (`11` procedural SFX), lưu `TrophiesWon` vào `LocalCareerProfile.json` — `30/30` EditMode, `15/15` PlayMode, build Win64 (`0 Errors`, `0 Warnings`, `107.5 MB`), `CI Guard PASSED` (`feat/phase-10-gen2-football`)
 
 ---
 
@@ -31,6 +37,7 @@
 7. [Chương 7 — Kiểm thử Tự động, Visual Scorecard & Troubleshooting (Giai đoạn 5)](#chương-7--kiểm-thử-tự-động-visual-scorecard--troubleshooting-giai-đoạn-5)
 8. [Chương 8 — Lộ trình Mở rộng Sau MVP (Giai đoạn 6)](#chương-8--lộ-trình-mở-rộng-sau-mvp-giai-đoạn-6)
 9. [Chương 9 — Kiểm toán Kiến trúc Chuẩn Kỹ sư Game (Senior Engineering Audit)](#chương-9--kiểm-toán-kiến-trúc-chuẩn-kỹ-sư-game-senior-engineering-audit)
+10. [Chương 10 — Kế hoạch Nâng cấp Thế hệ 2: Bóng Tách Rời, Skill FD/ZD, Người Thật, Khán Giả 3D, Tiếng Việt & Lễ Nâng Cúp (Giai đoạn 10)](#chương-10--kế-hoạch-nâng-cấp-thế-hệ-2-bóng-tách-rời-skill-fdzd-người-thật-khán-giả-3d-tiếng-việt--lễ-nâng-cúp-giai-đoạn-10)
 
 ---
 
@@ -4363,6 +4370,192 @@ Sau khi hoàn tất tích hợp 5 model `.fbx` Blender 5.3.1 ở Giai đoạn 8,
 - Tạo asset `.mixer` (`AudioMixer`) thật trong Unity Editor UI để định tuyến bus `Master / SFX / Crowd` nâng cao.
 - Rig lại nhân vật theo chuẩn **Humanoid** trên Mixamo và nối `Animator Blend Tree` (`Idle / Jog / Sprint / Kick / Dive / Celebrate`).
 - Nâng cấp Online 1v1 từ LAN/localhost NGO sang **Unity Gaming Services (Sessions + Relay + Cloud Save + Leaderboards Elo)**.
+
+---
+
+## [x] Chương 10 — Kế hoạch Nâng cấp Thế hệ 2: Bóng Tách Rời, Skill FD/ZD, Người Thật, Khán Giả 3D, Tiếng Việt & Lễ Nâng Cúp (Giai đoạn 10)
+
+> **Bối cảnh:** Sau khi người chơi trực tiếp chạy thử bản Vertical Slice Phase 9 (`StrikeElevenOnline.exe`), tài liệu này tổng hợp chẩn đoán kỹ thuật từ mã nguồn thực tế và thiết kế lộ trình **6 giai đoạn nâng cấp (`10A → 10F`)** sử dụng **100% tài nguyên miễn phí / CC0 / mã nguồn mở** nhằm đưa cảm giác đá bóng, đồ họa nhân vật/khán giả, tiếng Việt và cao trào trao cúp lên tiệm cận trải nghiệm FC Online.
+
+### 10.1. Chẩn đoán 7 vấn đề thực tế sau khi chơi thử bản Phase 9
+
+| # | Trải nghiệm người chơi phản ánh | Nguyên nhân gốc trong mã nguồn hiện tại | Hướng xử lý dứt điểm |
+|---|---|---|---|
+| 1 | Trái bóng dính chặt trước chân như nam châm, khó tách rời | `BallPhysics.ApplySoftSpringDribble()` kéo bóng bằng lò xo cứng (`DribbleSpringStiffness = 58f`, `DribbleOffsetForward = 0.85f`, ép cả trục `Y`); `PlayerAgent.TryClaimLooseOrInterceptionBall()` gọi `SetOwner()` xóa `angularVelocity = Vector3.zero` | **Giai đoạn 10A:** Bỏ lò xo nam châm cứng, chuyển sang *Touch-Based Dribbling* (đẩy nhịp theo bước chân, bóng tự lăn độc lập) |
+| 2 | Chuyền qua lại & sút 1 chạm bị khựng/mất nút | `PlayerInputBrain.Tick()` (dòng 227) lập tức gọi `CancelCharge()` và chuyển sang `HandleDefenseInputs()` (nút `D` thành xoạc) mỗi khi `!hasBall`, dù bóng đang lăn sát chân `0.5–2.2m` | **Giai đoạn 10A:** Thêm *One-Touch Input Buffer* (`0.35s`) & vùng nhận bóng ưu tiên khi `Ball.IntendedReceiver == _agent` |
+| 3 | Thiếu skill sút mạnh **`FD`**, cú **`ZD`** chưa theo hướng bấm | `PlayerInputBrain.cs` chưa có binding phím `F` cho `FD`; `BallActions.ExecuteFinesseShot(float power01)` chưa nhận tham số `aimDirection` | **Giai đoạn 10B:** Bổ sung `F+D` (`PowerDriveFD`), nâng cấp `Z+D` (`FinesseShot`), tùy chọn `D+D` (`LowDrivenDD`), Trail & HUD màu theo skill |
+| 4 | Nhân vật chuyển động cứng, chân chưa gập khớp giống người chạy | `ArticulatedPlayerAnimator.cs` chỉ xoay 6 Transform cứng (`_torsoPivot`, `_headPivot`, `_leftArmPivot`, `_rightArmPivot`, `_leftLegPivot`, `_rightLegPivot`); thiếu khớp gối (`Knee`), cổ chân (`Ankle`), khuỷu tay (`Elbow`), xoay hông–vai và Banking khi cua trong `PlayerMotor.cs` | **Giai đoạn 10C:** Nâng lên model 14 khớp phân cấp (Blender 5.3.1) + quy trình Rig **Humanoid / Mixamo** Blend Tree + Banking Roll `±14°` |
+| 5 | Khán giả trên khán đài trông giống khối hộp đơn giản | `CrowdCelebrator.cs` hiện chỉ dao động trục `Y` đơn điệu cho danh sách Transform thô | **Giai đoạn 10D:** Dựng 3 mẫu khán giả hình người 3D low-poly, render `400–800` người bằng **GPU Instancing** + **Mexican Wave** + cỏ/HDRI PBR |
+| 6 | Giao diện tiếng Anh, thiếu hướng dẫn trực quan, font có thể lỗi dấu tiếng Việt | `MatchHUD.cs` đang hiển thị nhãn tiếng Anh và dùng `LiberationSans SDF` mặc định (không đủ glyph dấu kép tiếng Việt) | **Giai đoạn 10E:** Tích hợp Google Font OFL **Be Vietnam Pro** (đủ dải Unicode tiếng Việt), `VietnameseStrings.cs` & bảng hướng dẫn 3 cột |
+| 7 | Hết giờ chỉ hiện bảng tỷ số khô khan, thiếu cao trào chiến thắng | `MatchManager.cs` chuyển thẳng sang `MatchState.FullTime`, chưa có lễ nâng cúp, pháo hoa hay giải quyết trận hòa | **Giai đoạn 10F:** Dựng Cúp & Bục 3D, thêm `MatchState.TrophyCeremony` (Bàn thắng Vàng/Luân lưu khi hòa), camera quỹ đạo 360°, nâng cúp & pháo hoa |
+
+---
+
+### 10.2. Giai đoạn 10A — Vật lý Bóng Tách Rời (Decoupled Touch-Based Ball Physics & 1-Touch Buffering)
+
+**Mục tiêu:** Biến trái bóng thành một **thực thể vật lý `Rigidbody` độc lập thực sự**, luôn có quán tính, ma sát cỏ, độ nảy và độ xoáy riêng; cầu thủ tương tác với bóng bằng **từng nhịp chạm chân** thay vì "hút dính".
+
+#### Kiến trúc 3 trạng thái tiếp xúc bóng (thay thế khóa sở hữu cứng)
+```text
+FreeBall    ──(vào tầm chân <= 0.95m & đủ điều kiện)──► SoftControl
+SoftControl ──(vượt tầm / va chạm / chuyền / sút)─────► FreeBall
+FreeBall    ──(Thủ môn bắt dính trong vòng cấm)───────► GkHands
+GkHands     ──(GK phát bóng / ném bóng)───────────────► FreeBall
+```
+
+#### Cơ chế cốt lõi
+1. **Touch-Driven Dribbling (Rê bóng theo nhịp bước chân):**
+   - Gỡ bỏ lực kéo lò xo liên tục `DribbleSpringStiffness = 58f` đang ghim chặt bóng (kể cả trục `Y`).
+   - Mỗi chu kỳ bước chân (`StrideTouchInterval = 0.28s–0.42s` tùy tốc độ), nếu bóng nằm trong vùng kiểm soát `SoftControl` (`<= 0.95m`, độ cao `<= 0.55m`), cầu thủ thực hiện 1 **xung đẩy nhẹ (`DribbleTouchImpulse`)** theo hướng di chuyển đặt bóng lăn trước chân:
+     - Rê bóng chậm / giữ `C` (Jockey): khoảng cách mục tiêu **`0.65m`** (bám sát chân).
+     - Chạy thường: **`1.15m`**.
+     - Chạy nước rút (`E` / `Shift`): **`1.65m`** (bóng tách ra rõ, hậu vệ có cơ hội chọc cắt bóng).
+     - **Knock-On (đẩy bóng dài bứt tốc):** nhấp đúp `E` hoặc giữ `E` khi đổi hướng mạnh đẩy bóng xa **`2.6m`** để tiền đạo bứt tốc qua người.
+   - Giữa 2 nhịp chạm, bóng **tự lăn hoàn toàn tự do** theo ma sát sân (`GroundDamping`) và mô-men quay vật lý (không bị ép `angularVelocity = Vector3.zero`).
+2. **First-Touch Cushioning (Đỡ bước 1):**
+   - Khi nhận đường chuyền mạnh (`speed >= 12 m/s`), bóng không dính cứng ngay mà giữ `25–35%` động lượng để lăn nhẹ theo hướng di chuyển người nhận. Giữ `C` (Jockey) giúp hãm bóng gọn hơn sát chân.
+3. **One-Touch Input Buffer (`0.35s`) & Auto-Receive:**
+   - Trong `PlayerInputBrain.cs`, khi bóng đang tiến về cầu thủ đang điều khiển (khoảng cách `< 2.6m` **hoặc** `_ball.IntendedReceiver == _agent`), người chơi được phép **bấm giữ nạp lực trước** (`S`, `W`, `A`, `D`, `F+D`, `Z+D`).
+   - Hệ thống đệm lệnh trong `0.35s` và tự động tung chân thực thi ngay khung hình bóng vào tầm `<= 1.15m` thay vì hủy nạp lực hay chuyển nhầm sang động tác xoạc.
+4. **Va chạm sạch, không dịch chuyển tức thời (`teleport`):**
+   - Giảm thiểu thao tác gán cứng `_rb.position` khi sút/chuyền; chỉ khởi tạo xung lực thực tế kèm `_kickImmunityTimer` đủ ngắn (`0.18s–0.22s`) để tránh tự va lại vào người sút nhưng vẫn cho phép hậu vệ đứng sát chặn bóng.
+
+**Các file cần chỉnh sửa:** `BallPhysicsConfigSO.cs`, `BallPhysics.cs`, `PlayerAgent.cs`, `PlayerInputBrain.cs`, `BallActions.cs`.
+
+---
+
+### 10.3. Giai đoạn 10B — Bộ Kỹ năng Sút FC Online (`D`, `FD`, `ZD`, `DD`)
+
+| Kỹ năng | Phím (Mũi tên) | Phím (WASD) | Vận tốc mục tiêu | Hiệu ứng vật lý & cảm giác tay | Phản hồi hình ảnh & âm thanh |
+|---|---|---|---:|---|---|
+| **Sút Thường** | `D` | `K` | `18–30 m/s` | Ra chân nhanh, hướng theo mũi tên, độ võng tự nhiên | Power Bar trắng/vàng, tiếng sút chuẩn |
+| **Sút Mạnh Uy Lực (`FD`)** | **`F + D`** | **`H + K`** | **`28–42 m/s`** *(nâng `MaxSpeed = 44f`)* | Thời gian lấy đà `+0.18s`, đường bóng căng ít võng; lực `> 80%` kích hoạt **Knuckleball** rung quỹ đạo nhẹ | Cinemachine zoom FOV `-4°` (`0.28s`), **Hit-Stop `0.065s`**, Impulse mạnh, **Trail cam–đỏ rực**, nhãn `SÚT MẠNH (FD)`, SFX `CreatePowerShotBoomClip()` |
+| **Sút Cứa Lòng (`ZD`)** | **`Z + D`** | **`L + K`** | `21–31 m/s` | Nâng cấp `ExecuteFinesseShot(aimDirection, power01)` chọn góc xa/gần theo hướng bấm; xoáy **Magnus** rõ rệt ($\vec{F} = k \cdot (\vec{\omega} \times \vec{v})$) | **Trail xanh ngọc / vàng**, nhãn `CỨA LÒNG (ZD)`, SFX rít gió mạnh, hoạt ảnh mở hông đặt lòng |
+| **Sút Sệt Căng (`DD`)** *(tùy chọn)* | `D + D` | `K + K` | `20–32 m/s` | Nhấp `D` lần 2 khi đang nạp lực để ghim quỹ đạo thấp sát mặt cỏ (`y <= 0.45m`) qua nách thủ môn | Trail vàng mảnh, nhãn `SÚT SỆT (DD)`, tiếng miết bóng gắt |
+
+- **Nâng cấp UI Power Bar (`OverheadPowerBar` & HUD):** Đổi màu thanh lực theo đúng kỹ năng đang nạp (`Trắng/Vàng` = `D`, `Cam Đỏ` = `FD`, `Xanh Ngọc` = `ZD`) và hiển thị tên skill tiếng Việt ngắn gọn ngay trên thanh lực.
+- **Các file cần chỉnh sửa:** `GameTypes.cs` (thêm `KickType.PowerDriveFD`, `KickType.LowDrivenDD`), `BallPhysicsConfigSO.cs`, `PlayerInputBrain.cs`, `BallActions.cs`, `BallPhysics.cs`, `MatchManager.cs`, `MatchHUD.cs`, `ProceduralSfxFactory.cs`.
+
+---
+
+### 10.4. Giai đoạn 10C — Đồ họa Nhân vật Giống Người Thật & Chuyển động Khớp Chân Mượt Mà
+
+Triển khai theo **2 tầng nâng cấp** (đều 100% miễn phí):
+
+#### Tầng 1 — Nâng cấp ngay trên Blender 5.3.1 (Cầu thủ giải phẫu 14 khớp phân cấp)
+- Tái dựng `StylizedPlayer_3D.fbx` theo tỷ lệ người thật (`1.78m`): vai rộng, eo thon, khối cơ đùi & bắp chân rõ ràng, khuôn mặt có mũi/mắt/tóc nhiều kiểu biến thể, áo đấu cổ tim có số lưng, quần đùi, tất dài, giày đinh 3D tách màu.
+- Tách **14 khớp phân cấp** (thay cho 6 khối cứng cũ):
+  - Trục thân: `Pelvis → Spine → Chest → Neck/Head`
+  - Tay (Trái/Phải): `UpperArm → Elbow/Forearm`
+  - Chân (Trái/Phải): `Thigh → Knee/Shin → Ankle/Foot`
+- Nâng cấp `ArticulatedPlayerAnimator.cs`:
+  - **Chu kỳ chạy 2 đoạn:** Chân lăng gập đầu gối `65°–85°` ở pha co, chân trụ gập nhẹ `12°` khi chạm đất, cổ chân nhấc gót đẩy đà.
+  - **Xoay ngược chiều hông–vai (Counter-Rotation):** Hông xoay `±8°`, vai xoay ngược `-±10°` tạo dáng chạy VĐV tự nhiên.
+  - **Động tác đặc trưng:** Mở hông đặt lòng khi sút `ZD`, vung chân sau rộng + gập gối dứt khoát khi tung cú `FD`, chồm người đón bóng khi đỡ bước 1.
+
+#### Tầng 2 — Chuẩn Người Thật **Humanoid Rig + Mixamo Animator Blend Tree**
+1. Tạo/tải base mesh người thật **100% miễn phí** từ **MPFB2 (MakeHuman Plugin for Blender)** hoặc **Quaternius Universal Base Characters (CC0)**.
+2. Nếu dùng **MPFB2**: chỉnh hình thể vận động viên thể thao → chọn rig `Mixamo-Unity` → chạy **`Operations → Animation → Reduced Doll`** → xuất `.fbx` sạch.
+3. Tải lên **Mixamo** (tài khoản Adobe miễn phí) để Auto-Rig và tải bộ clip bóng đá (`Idle`, `Jog`, `Run`, `Sprint`, `Strafe`, `Soccer Pass`, `Soccer Kick`, `Slide Tackle`, `Goalkeeper Dive`, `Victory / Trophy Lift`).
+4. Trong Unity: đổi Tab **Rig** sang **`Humanoid`** (tạo Avatar chuẩn Mecanim), gán **Animator Controller** gồm **2D Freeform Blend Tree (`VelX`, `VelZ`, `Speed`)** + **Upper-Body Layer Mask** + bật **Foot IK** để bàn chân bám cỏ.
+5. **Làm mượt `PlayerMotor.cs`:** Dùng `AnimationCurve` cho gia tốc/phanh, nghiêng thân vào tâm cua (**Angular Banking Roll `±14°`**), xoay hướng bằng `SmoothDampAngle`, và phát hạt bụi cỏ nhẹ dưới gót giày khi bứt tốc hoặc phanh gấp.
+
+---
+
+### 10.5. Giai đoạn 10D — Khán giả Hình Người 3D (GPU Instancing) & Sân Vận Động PBR
+
+1. **Khán giả hình người 3D (`3` biến thể low-poly từ Blender 5.3.1):**
+   - `Spectator_Sit.fbx` (ngồi vỗ tay), `Spectator_StandCheer.fbx` (đứng giơ 2 tay), `Spectator_Scarf.fbx` (cầm khăn cổ vũ đội nhà/khách).
+   - Mục tiêu ~`150–250` triangles/người, có đầu, tóc/mũ, thân áo cổ vũ rõ dáng người.
+2. **Tối ưu `60+ FPS` cho `400–800` khán giả bằng GPU Instancing:**
+   - Nâng cấp `CrowdCelebrator.cs` dùng **`Graphics.DrawMeshInstanced`** theo lô (batch ≤ `1023` instance/lần gọi) kết hợp `MaterialPropertyBlock` đổi ngẫu nhiên màu áo (Xanh Đội Nhà / Đỏ Đội Khách / Trung Lập).
+   - Hỗ trợ 3 chế độ hoạt ảnh: **`Ambient`** (đung đưa tự nhiên theo nhịp trận), **`GoalWave`** (bật nhảy + **Làn sóng Mexico — Mexican Wave** chạy dọc 4 khán đài theo góc phương vị), **`Championship`** (đứng dậy vẫy khăn/pháo giấy ăn mừng vô địch).
+3. **Đồ họa mặt sân & ánh sáng PBR chân thực:**
+   - Thay texture procedural cũ bằng bộ **PBR Grass CC0** (`Albedo`, `Normal`, `Roughness`, `AO`) pha sọc cắt cỏ sân vận động tương phản nhẹ.
+   - Gắn **HDRI Skybox sân vận động CC0** vào Lighting/Environment, bật **URP ACES Tonemapping**, Soft PCF Shadows và nhẹ nhàng Bloom trên đèn pha & pháo hoa.
+
+---
+
+### 10.6. Kho Tài nguyên 3D, Mẫu Blender, Texture, Animation & Font 100% Miễn phí (Đã kiểm chứng)
+
+| Loại tài nguyên | Nguồn miễn phí uy tín | Giấy phép | Tài sản đề xuất tải cho `StrikeEleven` | Đường dẫn chính thức |
+|---|---|---|---|---|
+| **Auto-Rig & Animation bóng đá** | **Mixamo** | Miễn phí *(cần TK Adobe free)* | `Idle`, `Run`, `Sprint`, `Soccer Kick`, `Pass`, `Tackle`, `GK Dive`, `Victory/Lift` | https://www.mixamo.com |
+| **Tạo người thật trong Blender** | **MPFB2 (MakeHuman Plugin for Blender)** | Mã nguồn mở (GPL/CC0 base) | Base mesh giải phẫu người thật, xuất `Mixamo-Unity` / `Reduced Doll` FBX | https://static.makehumancommunity.org/mpfb.html |
+| **Nhân vật Low-Poly Rig sẵn** | **Quaternius** *(Universal Base Characters / Animation Library)* | **CC0** (miễn phí thương mại) | Base mesh nam/nữ modular, rig humanoid tương thích Unity/Mixamo | https://quaternius.com |
+| **HDRI Sân vận động & Texture cỏ** | **Poly Haven** | **CC0** | HDRI *Orlando Stadium*, *Suburban Soccer Park* + texture cỏ PBR | https://polyhaven.com |
+| **Texture PBR cỏ / da bóng / kim loại cúp** | **ambientCG** | **CC0** | `Grass001`, `Grass004` (1K–4K: Albedo/Normal/Roughness), PBR kim loại vàng cúp | https://ambientcg.com |
+| **Add-on model Blender (Cúp, Khán đài, Bóng)** | **BlenderKit** *(Free Tier)* | Free / RF | Tìm kiếm trực tiếp trong Blender: *trophy*, *stadium*, *soccer ball* | https://www.blenderkit.com |
+| **Mẫu 3D cầu thủ / khán giả / cúp** | **Sketchfab** & **Poly Pizza** | Lọc **CC0 / Free Download** | Khán giả low-poly, cúp vô địch, sân vận động *(kiểm tra license trước khi dùng)* | https://sketchfab.com · https://poly.pizza |
+| **Font tiếng Việt chuẩn UI game** | **Google Fonts — Be Vietnam Pro** | **SIL OFL 1.1** | `Regular`, `SemiBold`, `Bold` thiết kế riêng cho dấu tiếng Việt sắc nét | https://fonts.google.com/specimen/Be+Vietnam+Pro |
+| **Âm thanh sân vận động & Fanfare** | **Freesound.org** | Lọc **CC0** | Tiếng hò reo sân bóng, còi trọng tài, kèn ăn mừng vô địch (nếu muốn thay SFX procedural) | https://freesound.org |
+
+> [!TIP]
+> **Nguyên tắc bản quyền an toàn:** Ưu tiên tuyệt đối **`CC0`**, **`OFL 1.1`**, và mã nguồn mở. Nếu tải bất kỳ model nào gắn nhãn **`CC-BY`** trên Sketchfab, hãy ghi tên tác giả và đường dẫn vào file `CREDITS.md` ở thư mục gốc repo để đảm bảo sạch bản quyền khi chia sẻ hoặc phát hành.
+
+---
+
+### 10.7. Giai đoạn 10E — Việt hóa 100% Giao diện & Hệ thống Hướng dẫn Trực quan Tiếng Việt
+
+1. **Tích hợp Font Tiếng Việt cho TextMeshPro (tránh ô vuông `[?]`):**
+   - Tải **Be Vietnam Pro** (`.ttf` từ Google Fonts) → `Assets/_Project/Fonts/`.
+   - Mở **Window → TextMeshPro → Font Asset Creator**:
+     - Atlas Resolution: **`2048 × 2048`**
+     - Character Set: **`Unicode Range (Hex)`**
+     - Dải mã bắt buộc (đã gồm **`01A0-01B0`** cho **`Ơ, ơ, Ư, ư`** và **`1EA0-1EF9`** cho toàn bộ dấu thanh kép):
+       ```text
+       0020-007E,00A0-017F,01A0-01B0,1EA0-1EF9,2013-2014,201C-201D,2026
+       ```
+   - Đặt Font Asset vừa tạo làm **Default/Fallback Font** trong `TMP Settings.asset`.
+2. **Tập trung chuỗi tiếng Việt (`VietnameseStrings.cs`):**
+   - Toàn bộ Title Menu (`CHƠI VỚI MÁY (5v5)`, `ĐẤU ONLINE 1v1`, `HƯỚNG DẪN`, `CÀI ĐẶT`), Online (`TẠO PHÒNG`, `VÀO PHÒNG`, `ĐỊA CHỈ IP CHỦ PHÒNG`), Pause (`TIẾP TỤC`, `ÂM LƯỢNG SFX`, `ÂM LƯỢNG KHÁN ĐÀI`, `BỘ PHÍM: MŨI TÊN ↔ WASD`), thông báo trận (`VÀO!!!`, `SIÊU PHẨM CỨA LÒNG ZD!`, `ĐẠI BÁC FD!`, `XEM LẠI BÀN THẮNG — BẤM SPACE ĐỂ BỎ QUA`), và màn hình tổng kết (`CHÚC MỪNG NHÀ VÔ ĐỊCH!`, `ĐÁ LẠI`, `VỀ MÀN HÌNH CHÍNH`).
+3. **Màn hình `HƯỚNG DẪN & PHÍM TẮT` 3 cột (`ControlsGuidePanel`) + Gợi ý Ngữ cảnh Động:**
+   - Mở nhanh từ cả Title Menu và Pause Menu (tự đổi phím hiển thị theo cấu hình `Mũi tên` hay `WASD`).
+   - Chia 3 cột rõ ràng: **Tấn công có bóng** (`S`, `W`, `A`, `D`, `Q`, `E`, `C`), **Phòng ngự không bóng** (`Q`, `D`, `S`, `C`), **Kỹ năng nâng cao** (`F+D`, `Z+D`, `Q+W`, `D+D`, `Knock-On`).
+   - Thanh gợi ý nhỏ ở cạnh dưới màn hình (bật/tắt được trong Pause) hiển thị thao tác gợi ý ngay theo tình huống (vd: đang cầm bóng trước vòng cấm → *"Giữ Z+D cứa lòng | F+D sút mạnh"*).
+
+---
+
+### 10.8. Giai đoạn 10F — Phần kết Lễ Trao Cúp Vô Địch & Ăn Mừng Đăng Quang
+
+1. **Đảm bảo luôn có nhà vô địch (`MatchRulesSO`):**
+   - Bổ sung tùy chọn `EnableGoldenGoalOrPenalties` khi hết 3 phút mà tỷ số hòa: đá **Bàn thắng Vàng (45s)** hoặc **3 lượt Sút Luân Lưu nhanh** để phân định đội thắng nâng cúp.
+2. **Tài sản 3D mới trên Blender 5.3.1:**
+   - `ChampionshipTrophy_3D.fbx` — Cúp vàng kim PBR (`Metallic 0.95 / Smoothness 0.88`), thân bầu chạm nổi, 2 quai cong, đế đá cẩm thạch đen có bảng tên `STRIKE ELEVEN CUP`.
+   - `ChampionPodium_3D.fbx` — Bục đăng quang đặt tại vòng tròn giữa sân với viền đèn LED vàng ấm và phông nền `"NHÀ VÔ ĐỊCH"`.
+3. **Timeline diễn hoạt `TrophyCeremonyController.cs` (`MatchState.TrophyCeremony`, ~`7.5s`, bấm `Space` để bỏ qua):**
+   - **`0.0s – 1.5s` (Mãn cuộc & Tụ quân):** 3 hồi còi kết thúc trận, bục đăng quang trồi lên/hiện giữa sân, 5 cầu thủ đội thắng chạy lên bục (Đội trưởng đứng trung tâm cầm cúp), 5 cầu thủ đội thua đứng vòng ngoài vỗ tay / cúi đầu.
+   - **`1.5s – 5.5s` (Cảnh quay nâng cúp):** **Cinemachine Ceremony Camera** hạ góc thấp cận cảnh và xoay quỹ đạo 360° (Orbital Crane); Đội trưởng **nâng bổng Cúp Vô Địch qua đầu**, 4 đồng đội nhảy reo vỗ tay xung quanh.
+   - **`2.6s` (Cao trào đăng quang):** Kích hoạt đồng loạt **4 trụ Pháo hoa sân khấu**, **Mưa Pháo giấy Vàng Kim**, nháy ánh sáng dàn đèn pha, toàn bộ khán giả 3D nhảy **Mexican Wave**, phát **Nhạc kèn đăng quang (`CreateVictoryFanfareClip` hoặc CC0 Fanfare)** + tiếng hò reo cực đại.
+   - **`6.5s+` (Tổng kết & Lưu kỷ lục):** Hiện panel **"CHÚC MỪNG NHÀ VÔ ĐỊCH!"** (hoặc **"ĐỘI KHÁCH VÔ ĐỊCH"**), cộng `TrophiesWon++` vào `LocalCareerProfile.json`, kèm nút **ĐÁ LẠI** và **VỀ MÀN HÌNH CHÍNH**.
+
+---
+
+### 10.9. Lộ trình Triển khai Đề xuất & Tiêu chí Nghiệm thu (`10A → 10F`)
+
+> **Thứ tự khuyến nghị:** Làm **cảm giác bóng + skill `FD`/`ZD` + tiếng Việt** trước (`10A → 10B → 10E`) để đá thử sướng tay ngay lập tức, sau đó nâng **đồ họa nhân vật/khán giả PBR** (`10C → 10D`), và chốt bằng **Lễ Nâng Cúp** (`10F`).
+
+| Thứ tự | Giai đoạn & Nhánh Git | Đầu ra chính | Kiểm thử bắt buộc (EditMode / PlayMode) | Cổng nghiệm thu |
+|---:|---|---|---|---|
+| 1 | **10A** `feat/phase-10a-ball-feel` | Touch-Based Dribbling, Knock-On, First-Touch Cushioning, Buffer `0.35s` | Test bóng tự lăn không bị khóa cứng khi mất tầm; test nạp lực 1 chạm khi bóng đang bay tới | `CI Guard` + Tests + Đá thử cảm nhận rõ bóng tách rời |
+| 2 | **10B** `feat/phase-10b-shooting-skills` | `F+D` (`FD`), `Z+D` (`ZD` theo hướng), `D+D` (`DD`), Trail & Power Bar màu | Test vận tốc `FD > D`, test độ cong `ZD` đổi dấu theo `aimDirection` trái/phải | `CI Guard` + Tests + Quay/cảm nhận đường bóng rõ rệt |
+| 3 | **10E** `feat/phase-10e-vietnamese-ui` | Font `Be Vietnam Pro` TMP SDF, `VietnameseStrings`, Bảng Hướng Dẫn 3 cột | Test atlas chứa đủ dấu tiếng Việt (`Ă Â Đ Ê Ô Ơ Ư Ắ Ệ Ộ Ợ Ự`); test không tràn chữ UI | `CI Guard` + `1280×720` hiển thị tiếng Việt sắc nét |
+| 4 | **10C** `feat/phase-10c-realistic-players` | Model 14 khớp Blender 5.3.1 (và/hoặc Mixamo Humanoid Blend Tree) + Banking Roll | Test đủ 14 pivot/Avatar Humanoid hợp lệ, gập gối đúng pha chạy/sút | `CI Guard` + Tests + Dáng chạy & sút mượt |
+| 5 | **10D** `feat/phase-10d-crowd-pbr` | 3 mẫu khán giả 3D GPU-Instanced (`400–800` người), cỏ & HDRI PBR CC0 | Test batch `DrawMeshInstanced` zero-GC, Mexican Wave chạy đúng khi ghi bàn | `CI Guard` + Giữ mượt `60+ FPS` |
+| 6 | **10F** `feat/phase-10f-trophy-ceremony` | Cúp & Bục 3D, `MatchState.TrophyCeremony`, pháo hoa, nhạc kèn, `TrophiesWon` | Test kết thúc trận chuyển đúng `TrophyCeremony`, bấm `Space` skip được, `TrophiesWon` lưu JSON | `CI Guard` + Build Win64 `0 Errors/0 Warnings` |
+
+### 10.10. Kết quả Kiểm chứng Phase 10 (Nhánh `feat/phase-10-gen2-football`)
+
+| Hạng mục kiểm chứng | Kết quả | Chi tiết |
+|---|---|---|
+| Blender 5.3.1 `.fbx` Assets | **`8` model hoàn chỉnh** | Nâng `StylizedPlayer_3D` (10 mesh, 14 khớp), thêm `SpectatorHumanoid_3D` (3 biến thể), `ChampionshipTrophy_3D`, `ChampionPodium_3D` |
+| Tài nguyên miễn phí CC0/OFL | **Đã tích hợp & ghi nhận** | `BeVietnamPro-Bold/Regular.ttf` (OFL 1.1), `Grass_Diff_1k/Normal_1k.jpg` & `StadiumSky_1k.hdr` (Poly Haven CC0) → `CREDITS.md` |
+| Rebuild Scene (`Logs/phase10_scene2.log`) | **PASS (Exit 0)** | `BeVietnamPro_VI_SDF.asset` nướng đủ 100% ký tự tiếng Việt (chỉ thiếu ký tự trang trí `↔` không dùng runtime) |
+| EditMode Tests (`Logs/phase10_editmode.xml`) | **`30/30` passed (`0` failed)** | `0.156s` — gồm test Knock-On, `FD`/`ZD`/`DD`, 1-Touch buffer, 11 clip SFX, `VietnameseStrings`, `TrophiesWon`, NGO `PowerDriveFlag` |
+| PlayMode Tests (`Logs/phase10_playmode.xml`) | **`15/15` passed (`0` failed)** | `6.445s` — gồm test 14 khớp gối/khuỷu tay, GPU crowd `>= 200` người, font tiếng Việt & bảng hướng dẫn, Lễ trao cúp `TrophyCeremony` |
+| Windows x64 Build (`Logs/phase10_build.log`) | **`Result=Succeeded`** | `Errors=0`, `Warnings=0`, `SizeBytes=107546126` (~`107.5 MB`, tổng thư mục `Builds/` `108,066,766` bytes) |
+
+> *(Ghi chú mở rộng tùy chọn tiếp theo: nối rig **MPFB2 / Quaternius + Mixamo Humanoid Blend Tree** trong Unity Editor để thay hoạt ảnh procedural 14 khớp bằng mocap thật, và kết nối **UGS Sessions + Relay** để đá Online 1v1 qua Internet).*
 
 ---
 

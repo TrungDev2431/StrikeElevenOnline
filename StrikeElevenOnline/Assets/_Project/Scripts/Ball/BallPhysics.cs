@@ -18,14 +18,20 @@ namespace StrikeEleven.Ball
         private SphereCollider _collider;
         private float _kickImmunityTimer;
         private float _outOfBoundsTimer;
+        private float _dribbleTouchTimer;
+        private float _knockOnTimer;
+        private float _flightAge;
         private Vector3 _lastValidPitchPos;
 
         public PlayerAgent CurrentOwner { get; private set; }
         public PlayerAgent LastKicker { get; private set; }
         public PlayerAgent IntendedReceiver { get; private set; }
+        public BallControlMode ControlMode { get; private set; } = BallControlMode.FreeBall;
+        public KickType LastKickType { get; private set; } = KickType.GroundPass;
         public Rigidbody Body => _rb != null ? _rb : (_rb = GetComponent<Rigidbody>());
         public BallPhysicsConfigSO Config => _config;
         public bool HasOwner => CurrentOwner != null;
+        public bool IsKnockOnActive => _knockOnTimer > 0f;
         public bool IsAirborne => transform.position.y > (_config != null ? _config.GroundCheckHeight : 0.3f);
         public Vector3 Position => transform.position;
         public Vector3 Velocity => Body != null ? Body.linearVelocity : Vector3.zero;
@@ -104,16 +110,27 @@ namespace StrikeEleven.Ball
             {
                 _kickImmunityTimer = Mathf.Max(0f, _kickImmunityTimer - dt);
             }
+            if (_knockOnTimer > 0f)
+            {
+                _knockOnTimer = Mathf.Max(0f, _knockOnTimer - dt);
+            }
+            if (_dribbleTouchTimer > 0f)
+            {
+                _dribbleTouchTimer = Mathf.Max(0f, _dribbleTouchTimer - dt);
+            }
 
             if (CurrentOwner != null)
             {
-                ApplySoftSpringDribble();
-                _rb.linearDamping = _config.GroundDamping;
+                ApplyTouchBasedDribble(dt);
+                _rb.linearDamping = ControlMode == BallControlMode.GkHands ? _config.GroundDamping : (_config.GroundDamping * 0.92f);
             }
             else
             {
+                ControlMode = BallControlMode.FreeBall;
+                _flightAge += dt;
                 _rb.linearDamping = IsAirborne ? _config.AirDamping : _config.GroundDamping;
                 ApplyMagnusForce();
+                ApplyKnuckleballFlutter();
             }
 
             if (_rb.linearVelocity.sqrMagnitude > _config.MaxSpeed * _config.MaxSpeed)
@@ -130,45 +147,128 @@ namespace StrikeEleven.Ball
             UpdateTrail();
         }
 
-        private void ApplySoftSpringDribble()
+        public void TriggerKnockOn(PlayerAgent owner, Vector3 direction)
+        {
+            if (owner == null || CurrentOwner != owner || owner.IsHoldingBallInHands) return;
+            CacheComponents();
+            if (_rb == null || _config == null) return;
+
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 0.01f) direction = owner.transform.forward;
+            direction.y = 0f;
+            direction.Normalize();
+
+            _knockOnTimer = 0.55f;
+            _dribbleTouchTimer = 0.42f;
+            float speed = Mathf.Max(owner.Motor.HorizontalVelocity.magnitude + 4.8f, 11.2f);
+            Vector3 desiredVel = direction * speed;
+            desiredVel.y = Mathf.Max(_rb.linearVelocity.y, 0.35f);
+            _rb.WakeUp();
+            _rb.linearVelocity = desiredVel;
+            _rb.angularVelocity = Vector3.Cross(Vector3.up, desiredVel) / Mathf.Max(0.08f, _config.Radius);
+        }
+
+        private void ApplyTouchBasedDribble(float dt)
         {
             if (CurrentOwner == null) return;
 
-            Vector3 forward = CurrentOwner.transform.forward;
-            forward.y = 0f;
-            if (forward.sqrMagnitude < 0.001f) forward = Vector3.right;
-            forward.Normalize();
-
-            float ballY = CurrentOwner.IsHoldingBallInHands ? 1.05f : _config.Radius + 0.02f;
-            float offset = CurrentOwner.IsHoldingBallInHands ? 0.55f : _config.DribbleOffsetForward;
-
-            Vector3 anchor = CurrentOwner.transform.position + forward * offset;
-            anchor.y = ballY;
-
-            Vector3 toAnchor = anchor - _rb.position;
-            if (toAnchor.magnitude > _config.DribbleMaxStretch)
+            // Goalkeeper catches and holds ball in hands
+            if (CurrentOwner.IsHoldingBallInHands)
             {
-                ReleaseOwner(0.05f);
+                ControlMode = BallControlMode.GkHands;
+                Vector3 fwd = CurrentOwner.transform.forward;
+                fwd.y = 0f;
+                if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.right;
+                fwd.Normalize();
+                Vector3 anchor = CurrentOwner.transform.position + fwd * 0.55f;
+                anchor.y = 1.05f;
+                Vector3 toAnchor = anchor - _rb.position;
+                _rb.WakeUp();
+                _rb.AddForce((toAnchor * 65f) - ((_rb.linearVelocity - CurrentOwner.Motor.HorizontalVelocity) * 11f), ForceMode.Acceleration);
+                return;
+            }
+
+            // Outfield decoupled Touch-Based Dribbling (real free Rigidbody between strides!)
+            ControlMode = BallControlMode.TouchDribble;
+            Vector3 ownerPos = CurrentOwner.transform.position;
+            Vector3 diff = _rb.position - ownerPos;
+            diff.y = 0f;
+            float horizDist = diff.magnitude;
+
+            float maxDetach = IsKnockOnActive ? _config.KnockOnMaxDistance : _config.SoftControlMaxDistance;
+            if (horizDist > maxDetach || _rb.position.y > 1.35f)
+            {
+                ReleaseOwner(0.06f);
+                return;
+            }
+
+            Vector3 ownerVel = CurrentOwner.Motor.HorizontalVelocity;
+            float ownerSpeed = ownerVel.magnitude;
+
+            // Between foot touches, ball rolls freely under real PhysX gravity & friction!
+            if (_dribbleTouchTimer > 0f || horizDist > 1.25f || _rb.position.y > 0.65f)
+            {
                 return;
             }
 
             _rb.WakeUp();
-            Vector3 targetVel = CurrentOwner.Motor.HorizontalVelocity;
-            Vector3 springAccel = (toAnchor * _config.DribbleSpringStiffness)
-                                - ((_rb.linearVelocity - targetVel) * _config.DribbleSpringDamping);
-
-            if (!CurrentOwner.IsHoldingBallInHands)
+            if (ownerSpeed <= 0.35f)
             {
-                springAccel.y = (ballY - _rb.position.y) * 45f - _rb.linearVelocity.y * 8f;
+                // Natural foot settle when player stops moving
+                Vector3 flat = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
+                Vector3 damped = Vector3.Lerp(flat, Vector3.zero, Mathf.Clamp01(dt * 12f + 0.35f));
+                _rb.linearVelocity = new Vector3(damped.x, _rb.linearVelocity.y, damped.z);
+                _dribbleTouchTimer = 0.08f;
+                return;
             }
 
-            _rb.AddForce(springAccel, ForceMode.Acceleration);
+            Vector3 moveDir = ownerVel / ownerSpeed;
+            Vector3 flatBallVel = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
+            bool sharpReversal = flatBallVel.sqrMagnitude > 12.25f && Vector3.Dot(flatBallVel.normalized, moveDir) < -0.25f;
 
-            if (!CurrentOwner.IsHoldingBallInHands && _rb.linearVelocity.sqrMagnitude > 0.1f)
+            if (sharpReversal)
             {
-                Vector3 rollAxis = Vector3.Cross(Vector3.up, _rb.linearVelocity);
-                _rb.angularVelocity = rollAxis / Mathf.Max(0.08f, _config.Radius);
+                // Trap/cushion touch before pushing into opposite direction
+                Vector3 cushioned = flatBallVel * 0.22f + moveDir * 2.2f;
+                _rb.linearVelocity = new Vector3(cushioned.x, _rb.linearVelocity.y, cushioned.z);
+                _dribbleTouchTimer = 0.16f;
+                return;
             }
+
+            bool isJockey = CurrentOwner.Motor.IsJockeying;
+            bool isSprinting = CurrentOwner.Motor.IsSprinting;
+            float leadDist = IsKnockOnActive ? _config.TouchLeadKnockOn
+                : isJockey ? _config.TouchLeadJockey
+                : isSprinting ? _config.TouchLeadSprint
+                : _config.TouchLeadJog;
+            float strideInterval = isSprinting ? Mathf.Max(0.18f, _config.TouchStrideInterval * 0.78f)
+                : isJockey ? Mathf.Max(0.18f, _config.TouchStrideInterval * 0.85f)
+                : _config.TouchStrideInterval;
+
+            Vector3 desiredBallPos = ownerPos + moveDir * leadDist;
+            Vector3 toTarget = desiredBallPos - _rb.position;
+            toTarget.y = 0f;
+            Vector3 touchVel = ownerVel + toTarget / Mathf.Max(0.14f, strideInterval * 1.15f);
+            float maxTouchSpd = Mathf.Max(ownerSpeed + 4.5f, _config.MaxPassSpeed * 0.65f);
+            touchVel = Vector3.ClampMagnitude(touchVel, maxTouchSpd);
+
+            _rb.linearVelocity = new Vector3(touchVel.x, Mathf.Max(_rb.linearVelocity.y, 0.08f), touchVel.z);
+            if (_rb.linearVelocity.sqrMagnitude > 0.15f)
+            {
+                _rb.angularVelocity = Vector3.Cross(Vector3.up, _rb.linearVelocity) / Mathf.Max(0.08f, _config.Radius);
+            }
+            _dribbleTouchTimer = strideInterval;
+        }
+
+        private void ApplyKnuckleballFlutter()
+        {
+            if (LastKickType != KickType.PowerDriveFD || _config.PowerDriveKnuckleStrength <= 0.01f) return;
+            float spd = _rb.linearVelocity.magnitude;
+            if (spd < 24f) return;
+
+            Vector3 side = Vector3.Cross(Vector3.up, _rb.linearVelocity).normalized;
+            float flutter = Mathf.Sin(_flightAge * 19.5f) * _config.PowerDriveKnuckleStrength * Mathf.InverseLerp(24f, 40f, spd);
+            _rb.AddForce(side * flutter, ForceMode.Force);
         }
 
         private void ApplyMagnusForce()
@@ -229,15 +329,39 @@ namespace StrikeEleven.Ball
             if (agent != null)
             {
                 IntendedReceiver = null;
+                ControlMode = agent.IsHoldingBallInHands ? BallControlMode.GkHands : BallControlMode.TouchDribble;
+                _dribbleTouchTimer = 0.06f;
+                _knockOnTimer = 0f;
                 if (_rb != null)
                 {
                     _rb.WakeUp();
-                    _rb.angularVelocity = Vector3.zero;
+                    if (agent.IsHoldingBallInHands)
+                    {
+                        _rb.angularVelocity = Vector3.zero;
+                        _rb.linearVelocity = Vector3.zero;
+                    }
+                    else
+                    {
+                        // First-touch cushioning: preserve realistic momentum fraction instead of gluing dead!
+                        float damp = agent.Motor != null && agent.Motor.IsJockeying
+                            ? 0.12f
+                            : (_config != null ? _config.FirstTouchDamping : 0.32f);
+                        Vector3 incoming = _rb.linearVelocity;
+                        Vector3 carry = agent.Motor != null ? agent.Motor.HorizontalVelocity : Vector3.zero;
+                        _rb.linearVelocity = new Vector3(
+                            incoming.x * damp + carry.x * (1f - damp),
+                            incoming.y * 0.45f,
+                            incoming.z * damp + carry.z * (1f - damp));
+                    }
                 }
                 if (immunityOverride >= 0f)
                 {
                     _kickImmunityTimer = immunityOverride;
                 }
+            }
+            else
+            {
+                ControlMode = BallControlMode.FreeBall;
             }
         }
 
@@ -249,6 +373,8 @@ namespace StrikeEleven.Ball
                 LastKicker = CurrentOwner;
                 CurrentOwner = null;
             }
+            ControlMode = BallControlMode.FreeBall;
+            _knockOnTimer = 0f;
 
             if (immunityDuration >= 0f)
             {
@@ -271,24 +397,29 @@ namespace StrikeEleven.Ball
             }
 
             CurrentOwner = null;
+            ControlMode = BallControlMode.FreeBall;
+            LastKickType = kickType;
             LastKicker = kicker;
             IntendedReceiver = intendedReceiver;
-            _kickImmunityTimer = _config != null ? _config.KickImmunitySeconds : 0.25f;
+            _knockOnTimer = 0f;
+            _flightAge = 0f;
+            _kickImmunityTimer = _config != null ? _config.KickImmunitySeconds : 0.22f;
 
             if (kicker != null && initialVelocity.sqrMagnitude > 0.01f)
             {
                 Vector3 dir = new Vector3(initialVelocity.x, 0f, initialVelocity.z).normalized;
                 Vector3 startPos = _rb.position;
-                if (Vector3.Distance(startPos, kicker.transform.position) < 0.7f)
+                // Only nudge out if ball is overlapping right inside player's capsule (avoid jarring teleport!)
+                if (Vector3.Distance(startPos, kicker.transform.position) < 0.45f)
                 {
-                    startPos = kicker.transform.position + dir * 0.75f;
-                    startPos.y = Mathf.Max(startPos.y, _config != null ? _config.Radius + 0.05f : 0.25f);
+                    startPos = kicker.transform.position + dir * 0.62f;
+                    startPos.y = Mathf.Max(startPos.y, _config != null ? _config.Radius + 0.04f : 0.25f);
                     _rb.position = startPos;
                 }
             }
 
-            float maxSpeed = _config != null ? _config.MaxSpeed : 32f;
-            float maxSpin = _config != null ? _config.MaxSpinRadPerSec : 28f;
+            float maxSpeed = _config != null ? _config.MaxSpeed : 44f;
+            float maxSpin = _config != null ? _config.MaxSpinRadPerSec : 32f;
 
             _rb.WakeUp();
             _rb.linearVelocity = Vector3.ClampMagnitude(initialVelocity, maxSpeed);
@@ -308,8 +439,13 @@ namespace StrikeEleven.Ball
             CurrentOwner = null;
             LastKicker = null;
             IntendedReceiver = null;
+            ControlMode = BallControlMode.FreeBall;
+            LastKickType = KickType.GroundPass;
             _kickImmunityTimer = 0f;
             _outOfBoundsTimer = 0f;
+            _dribbleTouchTimer = 0f;
+            _knockOnTimer = 0f;
+            _flightAge = 0f;
 
             float y = _config != null ? _config.Radius + 0.02f : 0.24f;
             Vector3 target = new Vector3(worldPosition.x, Mathf.Max(y, worldPosition.y), worldPosition.z);
@@ -340,7 +476,33 @@ namespace StrikeEleven.Ball
         private void UpdateTrail()
         {
             if (_trail == null || _config == null || _rb == null) return;
-            _trail.emitting = !HasOwner && _rb.linearVelocity.magnitude >= _config.TrailMinSpeed;
+            bool emit = !HasOwner && _rb.linearVelocity.magnitude >= _config.TrailMinSpeed;
+            _trail.emitting = emit;
+            if (!emit) return;
+
+            switch (LastKickType)
+            {
+                case KickType.PowerDriveFD:
+                    _trail.startColor = new Color(1f, 0.35f, 0.12f, 0.95f);
+                    _trail.endColor = new Color(1f, 0.83f, 0.28f, 0f);
+                    _trail.startWidth = 0.28f;
+                    break;
+                case KickType.FinesseShot:
+                    _trail.startColor = new Color(0.16f, 0.94f, 1f, 0.90f);
+                    _trail.endColor = new Color(1f, 0.83f, 0.28f, 0f);
+                    _trail.startWidth = 0.24f;
+                    break;
+                case KickType.LowDrivenDD:
+                    _trail.startColor = new Color(1f, 0.82f, 0.24f, 0.90f);
+                    _trail.endColor = new Color(1f, 1f, 1f, 0f);
+                    _trail.startWidth = 0.20f;
+                    break;
+                default:
+                    _trail.startColor = new Color(0.95f, 0.98f, 1f, 0.65f);
+                    _trail.endColor = new Color(0.16f, 0.94f, 1f, 0f);
+                    _trail.startWidth = 0.18f;
+                    break;
+            }
         }
 
         private void OnCollisionEnter(Collision collision)

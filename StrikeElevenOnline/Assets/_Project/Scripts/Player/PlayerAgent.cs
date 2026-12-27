@@ -74,14 +74,25 @@ namespace StrikeEleven.Player
 
         public void TriggerKickAnim()
         {
+            TriggerKickAnim(KickType.GroundPass);
+        }
+
+        public void TriggerKickAnim(KickType type)
+        {
             CacheComponents();
-            _animator?.TriggerKickAnim();
+            _animator?.TriggerKickAnim(type);
         }
 
         public void SetCelebrating(bool celebrating)
         {
             CacheComponents();
             _animator?.SetCelebrating(celebrating);
+        }
+
+        public void SetTrophyCeremonyPose(bool active, bool isChampion, bool isCaptain)
+        {
+            CacheComponents();
+            _animator?.SetTrophyCeremonyPose(active, isChampion, isCaptain);
         }
 
         public void SetActiveRingVisible(bool visible)

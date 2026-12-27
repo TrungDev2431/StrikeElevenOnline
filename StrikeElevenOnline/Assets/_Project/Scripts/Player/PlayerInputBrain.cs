@@ -17,7 +17,9 @@ namespace StrikeEleven.Player
             Shot = 3,
             FinesseShot = 4,
             LobPass = 5,
-            LoftedThroughBall = 6
+            LoftedThroughBall = 6,
+            PowerDriveShot = 7,
+            LowDrivenShot = 8
         }
 
         private InputActionMap _actionMap;
@@ -30,6 +32,7 @@ namespace StrikeEleven.Player
         private InputAction _lobAction;
         private InputAction _shootAction;
         private InputAction _finesseAction;
+        private InputAction _powerShotAction;
         private InputAction _pauseAction;
         private InputAction _skipReplayAction;
 
@@ -40,9 +43,19 @@ namespace StrikeEleven.Player
         private Vector3 _lastAimDir = Vector3.right;
         private bool _qUsedForLoft;
 
+        // One-touch / loose-ball input buffer (10A) + double-tap detectors (10B)
+        private ChargeAction _bufferedAction = ChargeAction.None;
+        private float _bufferedPower;
+        private Vector3 _bufferedAim = Vector3.right;
+        private float _bufferTimer;
+        private float _lastShootTapTime = -10f;
+        private float _lastSprintTapTime = -10f;
+
         public bool IsHumanControlled => true;
         public bool UseWasdMovement => _useWasdMovement;
         public bool IsCharging => _activeCharge != ChargeAction.None;
+        public ChargeAction ActiveChargeAction => _activeCharge;
+        public bool HasBufferedAction => _bufferedAction != ChargeAction.None && _bufferTimer > 0f;
         public float ChargeNormalized
         {
             get
@@ -52,8 +65,18 @@ namespace StrikeEleven.Player
             }
         }
         public bool IsFinesseModifierHeld => _finesseAction != null && _finesseAction.IsPressed();
+        public bool IsPowerShotModifierHeld => _powerShotAction != null && _powerShotAction.IsPressed();
         public bool IsPausePressedThisFrame => _pauseAction != null && _pauseAction.WasPressedThisFrame();
         public bool IsSkipReplayPressedThisFrame => _skipReplayAction != null && _skipReplayAction.WasPressedThisFrame();
+
+        public void TriggerBufferedActionForTest(ChargeAction action, float power01, Vector3 aimDir)
+        {
+            _bufferedAction = action;
+            _bufferedPower = Mathf.Clamp(power01, 0.12f, 1f);
+            _bufferedAim = aimDir.sqrMagnitude > 0.01f ? aimDir.normalized : Vector3.right;
+            _bufferTimer = 0.38f;
+            TryFlushBufferedAction();
+        }
 
         public void SetUseWasdMovement(bool useWasd)
         {
@@ -109,6 +132,7 @@ namespace StrikeEleven.Player
                 _throughAction = _actionMap.AddAction("Through", InputActionType.Button, "<Keyboard>/i");
                 _shootAction = _actionMap.AddAction("Shoot", InputActionType.Button, "<Keyboard>/k");
                 _finesseAction = _actionMap.AddAction("Finesse", InputActionType.Button, "<Keyboard>/l");
+                _powerShotAction = _actionMap.AddAction("PowerShot", InputActionType.Button, "<Keyboard>/h");
             }
             else
             {
@@ -129,6 +153,7 @@ namespace StrikeEleven.Player
                 _throughAction = _actionMap.AddAction("Through", InputActionType.Button, "<Keyboard>/w");
                 _shootAction = _actionMap.AddAction("Shoot", InputActionType.Button, "<Keyboard>/d");
                 _finesseAction = _actionMap.AddAction("Finesse", InputActionType.Button, "<Keyboard>/z");
+                _powerShotAction = _actionMap.AddAction("PowerShot", InputActionType.Button, "<Keyboard>/f");
             }
 
             _pauseAction = _actionMap.AddAction("Pause", InputActionType.Button, "<Keyboard>/escape");
@@ -174,9 +199,12 @@ namespace StrikeEleven.Player
         public void ResetState()
         {
             CancelCharge();
+            ClearBuffer();
             _switchGraceTimer = 0f;
             _lastAimDir = Vector3.right;
             _qUsedForLoft = false;
+            _lastShootTapTime = -10f;
+            _lastSprintTapTime = -10f;
         }
 
         public void Tick(float deltaTime)
@@ -187,11 +215,17 @@ namespace StrikeEleven.Player
             {
                 _switchGraceTimer = Mathf.Max(0f, _switchGraceTimer - deltaTime);
             }
+            if (_bufferTimer > 0f)
+            {
+                _bufferTimer = Mathf.Max(0f, _bufferTimer - deltaTime);
+                if (_bufferTimer <= 0f) ClearBuffer();
+            }
 
             Vector2 moveInput = _moveAction.ReadValue<Vector2>();
             bool sprintHeld = _sprintAction.IsPressed();
             bool jockeyHeld = _jockeyAction.IsPressed();
             bool hasBall = _agent.HasBall;
+            bool canOffenseInput = hasBall || IsLooseOrIncomingBallReachable();
 
             Vector3 moveWorld = new Vector3(moveInput.x, 0f, moveInput.y);
             if (moveWorld.sqrMagnitude > 0.04f)
@@ -201,6 +235,17 @@ namespace StrikeEleven.Player
             else if (_agent.transform.forward.sqrMagnitude > 0.04f)
             {
                 _lastAimDir = new Vector3(_agent.transform.forward.x, 0f, _agent.transform.forward.z).normalized;
+            }
+
+            // Double-tap Sprint triggers Knock-On burst dribble touch
+            if (_sprintAction.WasPressedThisFrame() && hasBall)
+            {
+                float now = Time.unscaledTime;
+                if (now - _lastSprintTapTime <= 0.28f)
+                {
+                    _agent.Ball?.TriggerKnockOn(_agent, _lastAimDir);
+                }
+                _lastSprintTapTime = now;
             }
 
             if (_switchOrRunAction.WasReleasedThisFrame())
@@ -224,7 +269,10 @@ namespace StrikeEleven.Player
             Vector3 faceTarget = _agent.Ball != null ? _agent.Ball.Position : (_agent.transform.position + _lastAimDir);
             _agent.Motor.SetJockey(jockeyHeld, faceTarget, jockeyMult);
 
-            if (hasBall)
+            // Auto-execute buffered 1-touch action as soon as ball enters striking range
+            TryFlushBufferedAction();
+
+            if (canOffenseInput)
             {
                 HandleOffenseInputs(deltaTime, moveWorld, sprintHeld);
             }
@@ -235,6 +283,19 @@ namespace StrikeEleven.Player
             }
         }
 
+        private bool IsLooseOrIncomingBallReachable()
+        {
+            if (_agent == null || _agent.Ball == null) return false;
+            var owner = _agent.Ball.CurrentOwner;
+            if (owner != null && owner.TeamSide != _agent.TeamSide) return false;
+
+            Vector3 diff = _agent.Ball.Position - _agent.transform.position;
+            float horizDist = new Vector2(diff.x, diff.z).magnitude;
+            if (horizDist <= 2.75f && _agent.Ball.Position.y <= 1.8f) return true;
+            if (_agent.Ball.IntendedReceiver == _agent && horizDist <= 5.5f) return true;
+            return false;
+        }
+
         private void HandleOffenseInputs(float dt, Vector3 moveWorld, bool sprintHeld)
         {
             if (_switchGraceTimer <= 0f)
@@ -243,7 +304,26 @@ namespace StrikeEleven.Player
                 {
                     if (_shootAction.WasPressedThisFrame())
                     {
-                        _activeCharge = IsFinesseModifierHeld ? ChargeAction.FinesseShot : ChargeAction.Shot;
+                        float now = Time.unscaledTime;
+                        bool isDoubleTap = (now - _lastShootTapTime) <= 0.25f;
+                        _lastShootTapTime = now;
+
+                        if (IsPowerShotModifierHeld)
+                        {
+                            _activeCharge = ChargeAction.PowerDriveShot;
+                        }
+                        else if (IsFinesseModifierHeld)
+                        {
+                            _activeCharge = ChargeAction.FinesseShot;
+                        }
+                        else if (isDoubleTap)
+                        {
+                            _activeCharge = ChargeAction.LowDrivenShot;
+                        }
+                        else
+                        {
+                            _activeCharge = ChargeAction.Shot;
+                        }
                         _chargeTimer = 0f;
                     }
                     else if (_lobAction.WasPressedThisFrame())
@@ -267,6 +347,13 @@ namespace StrikeEleven.Player
                 else
                 {
                     _chargeTimer += dt;
+                    // Allow mid-charge upgrade if user presses F/Z after tapping D
+                    if (_activeCharge == ChargeAction.Shot)
+                    {
+                        if (IsPowerShotModifierHeld) _activeCharge = ChargeAction.PowerDriveShot;
+                        else if (IsFinesseModifierHeld) _activeCharge = ChargeAction.FinesseShot;
+                    }
+
                     bool released = IsChargeKeyReleased(_activeCharge);
                     bool maxed = _chargeTimer >= _agent.Stats.MaxChargeTime;
 
@@ -278,7 +365,7 @@ namespace StrikeEleven.Player
             }
 
             Vector3 finalMove = IsCharging ? moveWorld * 0.45f : moveWorld;
-            _agent.Motor.SetMoveInput(finalMove, sprintHeld && !IsCharging, hasBall: true);
+            _agent.Motor.SetMoveInput(finalMove, sprintHeld && !IsCharging, hasBall: _agent.HasBall);
         }
 
         private void HandleDefenseInputs(Vector3 moveWorld, bool sprintHeld)
@@ -312,6 +399,8 @@ namespace StrikeEleven.Player
                 ChargeAction.LobPass => !_lobAction.IsPressed(),
                 ChargeAction.Shot => !_shootAction.IsPressed(),
                 ChargeAction.FinesseShot => !_shootAction.IsPressed(),
+                ChargeAction.PowerDriveShot => !_shootAction.IsPressed(),
+                ChargeAction.LowDrivenShot => !_shootAction.IsPressed(),
                 _ => true
             };
         }
@@ -322,27 +411,46 @@ namespace StrikeEleven.Player
             ChargeAction executed = _activeCharge;
             CancelCharge();
 
-            switch (executed)
+            if (!ExecuteActionNow(executed, power01, _lastAimDir))
             {
-                case ChargeAction.GroundPass:
-                    _agent.Actions.ExecuteGroundPass(_lastAimDir, power01);
-                    break;
-                case ChargeAction.ThroughBall:
-                    _agent.Actions.ExecuteThroughBall(_lastAimDir, power01);
-                    break;
-                case ChargeAction.LoftedThroughBall:
-                    _agent.Actions.ExecuteLoftedThroughBall(_lastAimDir, power01);
-                    break;
-                case ChargeAction.LobPass:
-                    _agent.Actions.ExecuteLobPass(_lastAimDir, power01);
-                    break;
-                case ChargeAction.Shot:
-                    _agent.Actions.ExecutePowerShot(_lastAimDir, power01);
-                    break;
-                case ChargeAction.FinesseShot:
-                    _agent.Actions.ExecuteFinesseShot(power01);
-                    break;
+                _bufferedAction = executed;
+                _bufferedPower = power01;
+                _bufferedAim = _lastAimDir;
+                _bufferTimer = 0.38f;
             }
+        }
+
+        private void TryFlushBufferedAction()
+        {
+            if (_bufferedAction == ChargeAction.None || _bufferTimer <= 0f || _agent == null) return;
+            if (ExecuteActionNow(_bufferedAction, _bufferedPower, _bufferedAim))
+            {
+                ClearBuffer();
+            }
+        }
+
+        private bool ExecuteActionNow(ChargeAction executed, float power01, Vector3 aimDir)
+        {
+            if (_agent == null || _agent.Actions == null) return false;
+            return executed switch
+            {
+                ChargeAction.GroundPass => _agent.Actions.ExecuteGroundPass(aimDir, power01),
+                ChargeAction.ThroughBall => _agent.Actions.ExecuteThroughBall(aimDir, power01),
+                ChargeAction.LoftedThroughBall => _agent.Actions.ExecuteLoftedThroughBall(aimDir, power01),
+                ChargeAction.LobPass => _agent.Actions.ExecuteLobPass(aimDir, power01),
+                ChargeAction.Shot => _agent.Actions.ExecutePowerShot(aimDir, power01),
+                ChargeAction.FinesseShot => _agent.Actions.ExecuteFinesseShot(aimDir, power01),
+                ChargeAction.PowerDriveShot => _agent.Actions.ExecutePowerDriveShot(aimDir, power01),
+                ChargeAction.LowDrivenShot => _agent.Actions.ExecuteLowDrivenShot(aimDir, power01),
+                _ => false
+            };
+        }
+
+        private void ClearBuffer()
+        {
+            _bufferedAction = ChargeAction.None;
+            _bufferedPower = 0f;
+            _bufferTimer = 0f;
         }
 
         private void CancelCharge()

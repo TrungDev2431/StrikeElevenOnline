@@ -70,6 +70,18 @@ namespace StrikeEleven.UI
         [SerializeField] private Slider _pauseCrowdSlider;
         [SerializeField] private CanvasGroup _screenFadeGroup;
 
+        [Header("Phase 10 Vietnamese UI, Guide & Ceremony")]
+        [SerializeField] private Button _titleGuideButton;
+        [SerializeField] private Button _pauseGuideButton;
+        [SerializeField] private GameObject _guidePanel;
+        [SerializeField] private Button _guideCloseButton;
+        [SerializeField] private TextMeshProUGUI _guideCol1Text;
+        [SerializeField] private TextMeshProUGUI _guideCol2Text;
+        [SerializeField] private TextMeshProUGUI _guideCol3Text;
+        [SerializeField] private TextMeshProUGUI _powerSkillLabel;
+        [SerializeField] private GameObject _ceremonyBannerRoot;
+        [SerializeField] private TextMeshProUGUI _ceremonyBannerText;
+
         [SerializeField] private MatchManager _matchManager;
         private Canvas _parentCanvas;
         private RectTransform _canvasRect;
@@ -79,9 +91,16 @@ namespace StrikeEleven.UI
         private int _lastHomeScore = -1;
         private int _lastAwayScore = -1;
         private int _lastClockSec = -1;
+        private bool _lastUseWasd;
+        private int _lastHintKey = -1;
 
         public GameObject GameplayHudRoot => _gameplayHudRoot;
         public Button FullTimeMainMenuButton => _fullTimeMainMenuButton;
+        public GameObject GuidePanel => _guidePanel;
+        public Button TitleGuideButton => _titleGuideButton;
+        public Button PauseGuideButton => _pauseGuideButton;
+        public Button GuideCloseButton => _guideCloseButton;
+        public GameObject CeremonyBannerRoot => _ceremonyBannerRoot;
 
         public GameObject TitlePanel => _titlePanel;
         public GameObject PausePanel => _pausePanel;
@@ -199,6 +218,30 @@ namespace StrikeEleven.UI
             _screenFadeGroup = screenFadeGroup;
         }
 
+        public void WirePhase10Extras(
+            Button titleGuideButton,
+            Button pauseGuideButton,
+            GameObject guidePanel,
+            Button guideCloseButton,
+            TextMeshProUGUI guideCol1Text,
+            TextMeshProUGUI guideCol2Text,
+            TextMeshProUGUI guideCol3Text,
+            TextMeshProUGUI powerSkillLabel,
+            GameObject ceremonyBannerRoot,
+            TextMeshProUGUI ceremonyBannerText)
+        {
+            _titleGuideButton = titleGuideButton;
+            _pauseGuideButton = pauseGuideButton;
+            _guidePanel = guidePanel;
+            _guideCloseButton = guideCloseButton;
+            _guideCol1Text = guideCol1Text;
+            _guideCol2Text = guideCol2Text;
+            _guideCol3Text = guideCol3Text;
+            _powerSkillLabel = powerSkillLabel;
+            _ceremonyBannerRoot = ceremonyBannerRoot;
+            _ceremonyBannerText = ceremonyBannerText;
+        }
+
         private void Awake()
         {
             if (_matchManager == null) _matchManager = FindFirstObjectByType<MatchManager>();
@@ -212,6 +255,9 @@ namespace StrikeEleven.UI
             BindButton(_onlineBackButton, HideOnlinePanel);
             BindButton(_titleMuteButton, () => _matchManager?.ToggleMute());
             BindButton(_titleControlsButton, () => _matchManager?.ToggleControlsScheme());
+            BindButton(_titleGuideButton, ShowGuidePanel);
+            BindButton(_pauseGuideButton, ShowGuidePanel);
+            BindButton(_guideCloseButton, HideGuidePanel);
             BindButton(_quitButton, QuitGame);
             BindButton(_resumeButton, () => _matchManager?.SetPaused(false));
             BindButton(_pauseRematchButton, () => _matchManager?.Rematch());
@@ -247,9 +293,11 @@ namespace StrikeEleven.UI
             if (_gameplayHudRoot != null) _gameplayHudRoot.SetActive(false);
             if (_titlePanel != null) _titlePanel.SetActive(true);
             if (_onlinePanel != null) _onlinePanel.SetActive(false);
-            if (_careerStatsText != null && profile != null)
+            if (_guidePanel != null) _guidePanel.SetActive(false);
+            HideCeremonyBanner();
+            if (_careerStatsText != null)
             {
-                _careerStatsText.text = $"Career: {profile.Wins}W - {profile.Draws}D - {profile.Losses}L  |  Goals: {profile.GoalsFor}:{profile.GoalsAgainst}";
+                _careerStatsText.text = VietnameseStrings.FormatCareer(profile);
             }
             PlayScreenFade();
         }
@@ -258,8 +306,53 @@ namespace StrikeEleven.UI
         {
             if (_titlePanel != null) _titlePanel.SetActive(false);
             if (_onlinePanel != null) _onlinePanel.SetActive(false);
+            if (_guidePanel != null) _guidePanel.SetActive(false);
             if (_gameplayHudRoot != null) _gameplayHudRoot.SetActive(true);
             PlayScreenFade();
+        }
+
+        public void ShowGuidePanel()
+        {
+            RefreshGuideColumns();
+            if (_guidePanel != null) _guidePanel.SetActive(true);
+        }
+
+        public void HideGuidePanel()
+        {
+            if (_guidePanel != null) _guidePanel.SetActive(false);
+        }
+
+        private void RefreshGuideColumns()
+        {
+            VietnameseStrings.GetGuideColumns(_lastUseWasd, out string c1, out string c2, out string c3);
+            if (_guideCol1Text != null) _guideCol1Text.text = c1;
+            if (_guideCol2Text != null) _guideCol2Text.text = c2;
+            if (_guideCol3Text != null) _guideCol3Text.text = c3;
+        }
+
+        public void ShowCeremonyBanner(TeamSide winner)
+        {
+            if (_ceremonyBannerRoot != null) _ceremonyBannerRoot.SetActive(true);
+            if (_ceremonyBannerText != null)
+            {
+                _ceremonyBannerText.text = (winner == TeamSide.Home ? VietnameseStrings.ChampionHome : VietnameseStrings.ChampionAway)
+                    + "\n<size=68%>" + VietnameseStrings.CeremonyBadge + "</size>";
+            }
+        }
+
+        public void HideCeremonyBanner()
+        {
+            if (_ceremonyBannerRoot != null) _ceremonyBannerRoot.SetActive(false);
+        }
+
+        public void ShowGoldenGoalBanner()
+        {
+            if (_goalBannerRoot == null || _goalBannerText == null) return;
+            _goalBannerText.text = VietnameseStrings.GoldenGoalBanner;
+            _goalBannerText.color = Palette.AccentGold;
+            _goalBannerRoot.gameObject.SetActive(true);
+            if (_goalAnimRoutine != null) StopCoroutine(_goalAnimRoutine);
+            _goalAnimRoutine = StartCoroutine(AnimateGoalBanner());
         }
 
         public void UpdateVolumeSliders(float sfx, float crowd)
@@ -317,22 +410,23 @@ namespace StrikeEleven.UI
 
         public void UpdateMuteLabel(bool muted)
         {
-            string label = muted ? "SOUND: OFF" : "SOUND: ON";
+            string label = muted ? VietnameseStrings.SoundOff : VietnameseStrings.SoundOn;
             if (_titleMuteLabel != null) _titleMuteLabel.text = label;
             if (_pauseMuteLabel != null) _pauseMuteLabel.text = label;
         }
 
         public void UpdateControlsSchemeUI(bool useWasd)
         {
-            string btnLabel = useWasd ? "CONTROLS: WASD" : "CONTROLS: ARROWS";
+            _lastUseWasd = useWasd;
+            _lastHintKey = -1;
+            string btnLabel = useWasd ? VietnameseStrings.ControlsWasd : VietnameseStrings.ControlsArrows;
             if (_titleControlsLabel != null) _titleControlsLabel.text = btnLabel;
             if (_pauseControlsLabel != null) _pauseControlsLabel.text = btnLabel;
             if (_controlsHintText != null)
             {
-                _controlsHintText.text = useWasd
-                    ? "WASD Move | Shift Sprint | O Jockey | Q Switch/Run | Q+I Loft | U Lob | J Pass | I Through | K Shoot | L+K Finesse | ESC Pause"
-                    : "Arrows Move | E Sprint | C Jockey | Q Switch/Run | Q+W Loft | A Lob | S Pass | W Through | D Shoot | Z+D Finesse | ESC Pause";
+                _controlsHintText.text = VietnameseStrings.GetContextualHint(hasBall: true, inAttackingThird: false, useWasd);
             }
+            RefreshGuideColumns();
         }
 
         public void ShowReplayBadge()
@@ -351,7 +445,7 @@ namespace StrikeEleven.UI
             {
                 _lastHomeScore = homeScore;
                 _lastAwayScore = awayScore;
-                _scoreText.text = $"BLUE  {homeScore} - {awayScore}  RED";
+                _scoreText.text = VietnameseStrings.FormatScore(homeScore, awayScore);
             }
             if (_clockText != null)
             {
@@ -374,37 +468,91 @@ namespace StrikeEleven.UI
                     Time.deltaTime * 10f);
             }
 
+            if (activePlayer != null && _controlsHintText != null)
+            {
+                bool hasBall = activePlayer.HasBall;
+                bool attackingThird = activePlayer.transform.position.x > 6f;
+                int key = (hasBall ? 1 : 0) | (attackingThird ? 2 : 0) | (_lastUseWasd ? 4 : 0);
+                if (key != _lastHintKey)
+                {
+                    _lastHintKey = key;
+                    _controlsHintText.text = VietnameseStrings.GetContextualHint(hasBall, attackingThird, _lastUseWasd);
+                }
+            }
+
             bool charging = input != null && input.IsCharging;
             float power01 = charging ? input.ChargeNormalized : 0f;
-            UpdatePowerBarVisuals(charging, power01, input != null && input.IsFinesseModifierHeld);
-            UpdateOverheadPowerBar(activePlayer != null ? activePlayer.transform : null, charging, power01);
+            PlayerInputBrain.ChargeAction chargeAction = input != null ? input.ActiveChargeAction : PlayerInputBrain.ChargeAction.None;
+            bool finesseHeld = input != null && (input.IsFinesseModifierHeld || chargeAction == PlayerInputBrain.ChargeAction.FinesseShot);
+            bool powerHeld = input != null && (input.IsPowerShotModifierHeld || chargeAction == PlayerInputBrain.ChargeAction.PowerDriveShot);
+
+            UpdatePowerBarVisuals(charging, power01, finesseHeld, powerHeld, chargeAction);
+            UpdateOverheadPowerBar(activePlayer != null ? activePlayer.transform : null, charging, power01, chargeAction);
         }
 
-        public void UpdateClientPlayerHud(Transform activeAwayTransform, bool isCharging, float charge01, bool isFinesse)
+        public void UpdateClientPlayerHud(Transform activeAwayTransform, bool isCharging, float charge01, bool isFinesse,
+            PlayerInputBrain.ChargeAction action = PlayerInputBrain.ChargeAction.None)
         {
-            UpdatePowerBarVisuals(isCharging, charge01, isFinesse);
-            UpdateOverheadPowerBar(activeAwayTransform, isCharging, charge01);
+            UpdatePowerBarVisuals(isCharging, charge01, isFinesse, action == PlayerInputBrain.ChargeAction.PowerDriveShot, action);
+            UpdateOverheadPowerBar(activeAwayTransform, isCharging, charge01, action);
         }
 
-        private void UpdatePowerBarVisuals(bool charging, float power01, bool finesseHeld)
+        private Color ResolvePowerColor(float power01, PlayerInputBrain.ChargeAction action)
+        {
+            return action switch
+            {
+                PlayerInputBrain.ChargeAction.PowerDriveShot => Color.Lerp(new Color(1f, 0.45f, 0.12f), new Color(1f, 0.18f, 0.08f), power01),
+                PlayerInputBrain.ChargeAction.FinesseShot => Color.Lerp(Palette.ActiveRing, Palette.AccentGold, power01 * 0.55f),
+                PlayerInputBrain.ChargeAction.LowDrivenShot => Palette.AccentGold,
+                PlayerInputBrain.ChargeAction.LoftedThroughBall => Palette.ActiveRing,
+                _ => power01 < 0.5f
+                    ? Color.Lerp(Palette.PowerLow, Palette.PowerMid, power01 * 2f)
+                    : Color.Lerp(Palette.PowerMid, Palette.PowerHigh, (power01 - 0.5f) * 2f)
+            };
+        }
+
+        private string ResolveSkillBadge(bool finesseHeld, bool powerHeld, PlayerInputBrain.ChargeAction action)
+        {
+            if (action == PlayerInputBrain.ChargeAction.PowerDriveShot || powerHeld) return VietnameseStrings.SkillPowerDrive;
+            if (action == PlayerInputBrain.ChargeAction.FinesseShot || finesseHeld) return VietnameseStrings.SkillFinesse;
+            if (action == PlayerInputBrain.ChargeAction.LowDrivenShot) return VietnameseStrings.SkillLowDriven;
+            if (action == PlayerInputBrain.ChargeAction.LoftedThroughBall) return VietnameseStrings.SkillLoftThrough;
+            if (action == PlayerInputBrain.ChargeAction.Shot) return VietnameseStrings.SkillNormalShot;
+            return string.Empty;
+        }
+
+        private void UpdatePowerBarVisuals(bool charging, float power01, bool finesseHeld, bool powerHeld, PlayerInputBrain.ChargeAction action)
         {
             if (_powerBarRoot != null) _powerBarRoot.SetActive(charging);
 
+            Color barColor = ResolvePowerColor(power01, action);
             if (charging && _powerFill != null)
             {
                 _powerFill.fillAmount = power01;
-                _powerFill.color = power01 < 0.5f
-                    ? Color.Lerp(Palette.PowerLow, Palette.PowerMid, power01 * 2f)
-                    : Color.Lerp(Palette.PowerMid, Palette.PowerHigh, (power01 - 0.5f) * 2f);
+                _powerFill.color = barColor;
             }
 
+            string badge = ResolveSkillBadge(finesseHeld, powerHeld, action);
+            bool showBadge = !string.IsNullOrEmpty(badge) && (charging || finesseHeld || powerHeld);
             if (_finesseBadge != null)
             {
-                _finesseBadge.gameObject.SetActive(finesseHeld);
+                _finesseBadge.gameObject.SetActive(showBadge);
+                if (showBadge)
+                {
+                    _finesseBadge.text = badge;
+                    _finesseBadge.color = (powerHeld || action == PlayerInputBrain.ChargeAction.PowerDriveShot)
+                        ? new Color(1f, 0.42f, 0.14f)
+                        : Palette.AccentGold;
+                }
+            }
+            if (_powerSkillLabel != null)
+            {
+                _powerSkillLabel.gameObject.SetActive(showBadge && charging);
+                if (showBadge && charging) _powerSkillLabel.text = badge;
             }
         }
 
-        private void UpdateOverheadPowerBar(Transform playerTransform, bool charging, float charge01)
+        private void UpdateOverheadPowerBar(Transform playerTransform, bool charging, float charge01, PlayerInputBrain.ChargeAction action)
         {
             if (_overheadPowerRoot == null) return;
             if (_mainCam == null) _mainCam = Camera.main;
@@ -433,9 +581,7 @@ namespace StrikeEleven.UI
                 if (_overheadPowerFill != null)
                 {
                     _overheadPowerFill.fillAmount = charge01;
-                    _overheadPowerFill.color = charge01 < 0.5f
-                        ? Color.Lerp(Palette.PowerLow, Palette.PowerMid, charge01 * 2f)
-                        : Color.Lerp(Palette.PowerMid, Palette.PowerHigh, (charge01 - 0.5f) * 2f);
+                    _overheadPowerFill.color = ResolvePowerColor(charge01, action);
                 }
             }
             else
@@ -448,7 +594,7 @@ namespace StrikeEleven.UI
         {
             if (_countdownText == null) return;
             _countdownText.gameObject.SetActive(true);
-            _countdownText.text = number > 0 ? number.ToString() : "KICK OFF!";
+            _countdownText.text = number > 0 ? number.ToString() : VietnameseStrings.KickOff;
         }
 
         public void HideCountdown()
@@ -460,7 +606,7 @@ namespace StrikeEleven.UI
         {
             if (_goalBannerRoot == null || _goalBannerText == null) return;
 
-            _goalBannerText.text = scoringTeam == TeamSide.Home ? "GOAL! BLUE SCORES!" : "GOAL! RED SCORES!";
+            _goalBannerText.text = scoringTeam == TeamSide.Home ? VietnameseStrings.GoalHome : VietnameseStrings.GoalAway;
             _goalBannerText.color = scoringTeam == TeamSide.Home ? Palette.AccentGold : Palette.AwayPrimary;
             _goalBannerRoot.gameObject.SetActive(true);
 
@@ -478,19 +624,15 @@ namespace StrikeEleven.UI
             if (_goalBannerRoot != null) _goalBannerRoot.gameObject.SetActive(false);
         }
 
-        public void ShowFullTime(int homeScore, int awayScore, int homeShots, int awayShots)
+        public void ShowFullTime(int homeScore, int awayScore, int homeShots, int awayShots, int trophiesWon = 0)
         {
             if (_fullTimePanel == null) return;
             _fullTimePanel.SetActive(true);
 
-            string result = homeScore > awayScore ? "VICTORY!"
-                : homeScore < awayScore ? "DEFEAT"
-                : "DRAW";
-
             if (_fullTimeScoreText != null)
-                _fullTimeScoreText.text = $"{result}\nBLUE  {homeScore} - {awayScore}  RED";
+                _fullTimeScoreText.text = VietnameseStrings.FormatFullTimeResult(homeScore, awayScore);
             if (_fullTimeStatsText != null)
-                _fullTimeStatsText.text = $"Shots:  {homeShots}  -  {awayShots}";
+                _fullTimeStatsText.text = VietnameseStrings.FormatFullTimeStats(homeShots, awayShots, trophiesWon);
         }
 
         public void HideFullTime()

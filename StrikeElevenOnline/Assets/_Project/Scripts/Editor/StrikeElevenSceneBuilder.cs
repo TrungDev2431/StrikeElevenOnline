@@ -20,6 +20,7 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
 
 namespace StrikeEleven.Editor
@@ -131,18 +132,43 @@ namespace StrikeEleven.Editor
             var stats = CreateOrLoadAsset<PlayerStatsSO>(RootPath + "/ScriptableObjects/PlayerStats.asset");
             var rules = CreateOrLoadAsset<MatchRulesSO>(RootPath + "/ScriptableObjects/MatchRules.asset");
 
+            // Sync Phase 10 physics & rules defaults onto existing assets
+            ballCfg.MagnusCoefficient = 0.105f;
+            ballCfg.MaxSpeed = 44f;
+            ballCfg.MaxSpinRadPerSec = 32f;
+            ballCfg.KickImmunitySeconds = 0.22f;
+            ballCfg.FinesseSpeedMultiplier = 0.90f;
+            ballCfg.FinesseSpinRadPerSec = 26f;
+            ballCfg.PowerDriveMinSpeed = 28f;
+            ballCfg.PowerDriveMaxSpeed = 42f;
+            ballCfg.TrailMinSpeed = 11.5f;
+            EditorUtility.SetDirty(ballCfg);
+
+            rules.TrophyCeremonySeconds = 7.5f;
+            rules.EnableGoldenGoalOnDraw = true;
+            rules.GoldenGoalDurationSeconds = 45f;
+            rules.PowerDriveImpulse = 0.62f;
+            rules.PowerDriveHitStopSeconds = 0.065f;
+            EditorUtility.SetDirty(rules);
+
             Dictionary<string, Mesh> ballMeshes = LoadFbxMeshes(RootPath + "/Models/SoccerBall_32Panel.fbx");
             Dictionary<string, Mesh> goalMeshes = LoadFbxMeshes(RootPath + "/Models/GoalFrame_3D.fbx");
             Dictionary<string, Mesh> playerMeshes = LoadFbxMeshes(RootPath + "/Models/StylizedPlayer_3D.fbx");
             Dictionary<string, Mesh> standMeshes = LoadFbxMeshes(RootPath + "/Models/StadiumStand_Canopy.fbx");
             Dictionary<string, Mesh> towerMeshes = LoadFbxMeshes(RootPath + "/Models/FloodlightTower_3D.fbx");
+            Dictionary<string, Mesh> specMeshes = LoadFbxMeshes(RootPath + "/Models/SpectatorHumanoid_3D.fbx");
+            Dictionary<string, Mesh> trophyMeshes = LoadFbxMeshes(RootPath + "/Models/ChampionshipTrophy_3D.fbx");
+            Dictionary<string, Mesh> podiumMeshes = LoadFbxMeshes(RootPath + "/Models/ChampionPodium_3D.fbx");
 
             Texture2D ballTex = CreateOrLoadBallTexture(RootPath + "/Materials/Ball_Pattern.png");
             Texture2D netTex = CreateOrLoadNetTexture(RootPath + "/Materials/GoalNet_Grid.png");
+            Texture2D grassDiff = LoadTextureAsset(RootPath + "/Textures/Grass_Diff_1k.jpg", isNormalMap: false);
+            Texture2D grassNorm = LoadTextureAsset(RootPath + "/Textures/Grass_Normal_1k.jpg", isNormalMap: true);
+            Material skyboxMat = CreateOrLoadPanoramicSkybox(RootPath + "/Textures/StadiumSky_1k.hdr", RootPath + "/Materials/Mat_StadiumSkybox.mat");
 
-            var matTurfLight = CreateOrLoadUrpMat("Mat_TurfLight", Palette.TurfLight, 0.08f);
-            var matTurfDark = CreateOrLoadUrpMat("Mat_TurfDark", Palette.TurfDark, 0.08f);
-            var matSurround = CreateOrLoadUrpMat("Mat_Surround", Palette.SurroundGrass, 0.05f);
+            var matTurfLight = CreateOrLoadTurfPbrMat("Mat_TurfLight", Palette.TurfLight, grassDiff, grassNorm, new Vector2(1.4f, 6.5f));
+            var matTurfDark = CreateOrLoadTurfPbrMat("Mat_TurfDark", Palette.TurfDark, grassDiff, grassNorm, new Vector2(1.4f, 6.5f));
+            var matSurround = CreateOrLoadTurfPbrMat("Mat_Surround", Palette.SurroundGrass, grassDiff, grassNorm, new Vector2(10f, 8f));
             var matLine = CreateOrLoadUrpMat("Mat_Line", Palette.ChalkWhite, 0.1f);
             var matPost = CreateOrLoadUrpMat("Mat_GoalPost", Palette.GoalPost, 0.4f);
             var matNet = CreateOrLoadUrpTransparentMat("Mat_GoalNet", Palette.ChalkWhite, netTex, new Vector2(1.6f, 1.6f));
@@ -153,29 +179,35 @@ namespace StrikeEleven.Editor
             var matShadow = CreateOrLoadUrpTransparentMat("Mat_ShadowBlob", Palette.ShadowBlob, null, Vector2.one);
             var matRing = CreateOrLoadUrpMat("Mat_ActiveRing", Palette.ActiveRing, 0.25f, emission: true);
             var matRunBadge = CreateOrLoadUrpMat("Mat_RunBadge", Palette.RunIndicator, 0.2f, emission: true);
-            var matSkin = CreateOrLoadUrpMat("Mat_Skin", Palette.SkinTone, 0.15f);
-            var matHair = CreateOrLoadUrpMat("Mat_Hair", Palette.DarkHair, 0.1f);
-            var matBoot = CreateOrLoadUrpMat("Mat_Boot", Palette.DarkHair, 0.35f);
+            var matSkin = CreateOrLoadUrpMat("Mat_Skin", Palette.SkinTone, 0.18f);
+            var matHair = CreateOrLoadUrpMat("Mat_Hair", Palette.DarkHair, 0.14f);
+            var matBoot = CreateOrLoadUrpMat("Mat_Boot", Palette.DarkHair, 0.42f);
             var matVisor = CreateOrLoadUrpMat("Mat_Visor", Palette.VisorGlow, 0.5f, emission: true);
+            var matEyes = CreateOrLoadUrpMat("Mat_Eyes", Palette.DarkHair, 0.65f);
             var matConfetti = CreateOrLoadUrpMat("Mat_Confetti", Palette.AccentGold, 0.3f, emission: true);
             var matStand = CreateOrLoadUrpMat("Mat_StadiumStand", Palette.HudBorder, 0.15f);
             var matAdBoard = CreateOrLoadUrpMat("Mat_AdBoard", Palette.HomeSecondary, 0.3f, emission: true);
             var matPole = CreateOrLoadUrpMat("Mat_FloodlightPole", Palette.DarkHair, 0.3f);
             var matLamp = CreateOrLoadUrpMat("Mat_FloodlightLamp", Palette.SunWarm, 0.2f, emission: true);
+            var matGold = CreateOrLoadMetallicMat("Mat_TrophyGold", Palette.AccentGold, 0.95f, 0.86f, emission: true);
+            var matMarble = CreateOrLoadMetallicMat("Mat_MarbleDark", Palette.DarkHair, 0.12f, 0.78f);
+            var matStage = CreateOrLoadMetallicMat("Mat_StageDark", Palette.HudBorder, 0.25f, 0.45f);
+            var matBannerBlue = CreateOrLoadUrpMat("Mat_BannerBlue", Palette.HomePrimary, 0.35f, emission: true);
 
-            var pmBall = CreateOrLoadPhysicsMat("BallPhysicsMat", 0.25f, 0.20f, 0.62f, PhysicsMaterialCombine.Maximum);
-            var pmPitch = CreateOrLoadPhysicsMat("PitchPhysicsMat", 0.45f, 0.40f, 0.15f, PhysicsMaterialCombine.Average);
+            var pmBall = CreateOrLoadPhysicsMat("BallPhysicsMat", 0.28f, 0.22f, 0.60f, PhysicsMaterialCombine.Maximum);
+            var pmPitch = CreateOrLoadPhysicsMat("PitchPhysicsMat", 0.48f, 0.42f, 0.14f, PhysicsMaterialCombine.Average);
             var pmNet = CreateOrLoadPhysicsMat("NetPhysicsMat", 0.60f, 0.60f, 0.12f, PhysicsMaterialCombine.Minimum);
 
             VolumeProfile postProfile = CreateOrLoadPostProfile(RootPath + "/Materials/MatchPostProfile.asset");
             Sprite fillSprite = CreateOrLoadWhiteFillSprite(RootPath + "/Materials/UI_WhiteFill.png");
+            TMP_FontAsset viFont = CreateOrLoadVietnameseTmpFont(RootPath + "/Fonts/BeVietnamPro-Bold.ttf", RootPath + "/Fonts/BeVietnamPro_VI_SDF.asset");
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             scene.name = "Match5v5";
 
-            BuildLightingAndVolume(postProfile);
+            BuildLightingAndVolume(postProfile, skyboxMat);
             BuildPitch(pitch, matTurfLight, matTurfDark, matSurround, matLine, pmPitch);
-            CrowdCelebrator crowd = BuildStadiumArena(pitch, matStand, matRoofMetal, matAdBoard, matPole, matLamp, standMeshes, towerMeshes);
+            CrowdCelebrator crowd = BuildStadiumArena(pitch, matStand, matRoofMetal, matAdBoard, matPole, matLamp, matSkin, matHair, standMeshes, towerMeshes, specMeshes);
             BuildArcadeWalls(pitch, pmNet);
 
             var systemsRoot = new GameObject("--- SYSTEMS ---");
@@ -212,20 +244,22 @@ namespace StrikeEleven.Editor
             homeTeam.Initialize(TeamSide.Home, true, awayTeam, ball, pitch, stats, inputBrain);
             awayTeam.Initialize(TeamSide.Away, false, homeTeam, ball, pitch, stats, null);
 
-            homeTeam.RegisterPlayers(SpawnSquad(TeamSide.Home, homeTeam, awayTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matRing, matRunBadge, playerMeshes));
-            awayTeam.RegisterPlayers(SpawnSquad(TeamSide.Away, awayTeam, homeTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matRing, matRunBadge, playerMeshes));
+            homeTeam.RegisterPlayers(SpawnSquad(TeamSide.Home, homeTeam, awayTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matEyes, matRing, matRunBadge, playerMeshes));
+            awayTeam.RegisterPlayers(SpawnSquad(TeamSide.Away, awayTeam, homeTeam, ball, pitch, ballCfg, stats, matSkin, matHair, matBoot, matVisor, matEyes, matRing, matRunBadge, playerMeshes));
 
             SaveReusablePrefabs(ball.gameObject, homeTeam, awayTeam);
 
             replayRecorder.Configure(ball, homeTeam, awayTeam);
-            BuildBroadcastCamera(ball.transform, homeTeam, pitch);
+            CinemachineCamera broadcastVcam = BuildBroadcastCamera(ball.transform, homeTeam, pitch, skyboxMat != null);
+            TrophyCeremonyController ceremony = BuildTrophyCeremony(systemsRoot.transform, trophyMeshes, podiumMeshes, matGold, matMarble, matStage, matBannerBlue, matConfetti);
 
-            MatchHUD hud = BuildHud(matchManager, ball, homeTeam, awayTeam, pitch, fillSprite);
+            MatchHUD hud = BuildHud(matchManager, ball, homeTeam, awayTeam, pitch, fillSprite, viFont);
             EnsureEventSystem();
 
             matchManager.Configure(
                 pitch, rules, ball, homeTeam, awayTeam, hud,
                 impulseSource, confetti, audioSource, crowd, replayRecorder, startAtTitleMenu: true, crowdSource: crowdAudioSource);
+            matchManager.ConfigurePhase10(ceremony, broadcastVcam);
 
             var netSessionGo = new GameObject("NetworkSession");
             var utp = netSessionGo.AddComponent<UnityTransport>();
@@ -272,7 +306,7 @@ namespace StrikeEleven.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
 
-            Debug.Log($"[StrikeEleven][Phase9] Built audited 5v5 Blender3D + NGO 2.14.0 scene at {ScenePath} successfully.");
+            Debug.Log($"[StrikeEleven][Phase10] Built Gen2 5v5 scene (14-joint players, GPU crowd, PBR turf/sky, VI TMP font, trophy ceremony) at {ScenePath}.");
         }
 
         private static void ConfigureFbxImportSettings(string fbxPath)
@@ -406,8 +440,9 @@ namespace StrikeEleven.Editor
                 RootPath + "/Materials",
                 RootPath + "/ScriptableObjects",
                 RootPath + "/Prefabs",
-                RootPath + "/Audio",
-                RootPath + "/Models"
+                RootPath + "/Models",
+                RootPath + "/Fonts",
+                RootPath + "/Textures"
             };
             foreach (string dir in dirs)
             {
@@ -627,23 +662,178 @@ namespace StrikeEleven.Editor
             return profile;
         }
 
-        private static void BuildLightingAndVolume(VolumeProfile postProfile)
+        private static Texture2D LoadTextureAsset(string path, bool isNormalMap)
+        {
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null) return null;
+            bool changed = false;
+            TextureImporterType desiredType = isNormalMap ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            if (importer.textureType != desiredType) { importer.textureType = desiredType; changed = true; }
+            if (importer.wrapMode != TextureWrapMode.Repeat) { importer.wrapMode = TextureWrapMode.Repeat; changed = true; }
+            if (importer.sRGBTexture == isNormalMap) { importer.sRGBTexture = !isNormalMap; changed = true; }
+            if (!importer.mipmapEnabled) { importer.mipmapEnabled = true; changed = true; }
+            if (changed) importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        private static Material CreateOrLoadPanoramicSkybox(string hdrPath, string matPath)
+        {
+            var importer = AssetImporter.GetAtPath(hdrPath) as TextureImporter;
+            if (importer == null) return null;
+            if (importer.textureShape != TextureImporterShape.Texture2D || importer.sRGBTexture)
+            {
+                importer.textureShape = TextureImporterShape.Texture2D;
+                importer.sRGBTexture = false;
+                importer.mipmapEnabled = false;
+                importer.SaveAndReimport();
+            }
+            Texture hdrTex = AssetDatabase.LoadAssetAtPath<Texture>(hdrPath);
+            Shader skyShader = Shader.Find("Skybox/Panoramic");
+            if (hdrTex == null || skyShader == null) return null;
+
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(skyShader);
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            mat.shader = skyShader;
+            mat.SetTexture("_MainTex", hdrTex);
+            mat.SetFloat("_Exposure", 0.92f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material CreateOrLoadTurfPbrMat(string name, Color tint, Texture2D diff, Texture2D norm, Vector2 tiling)
+        {
+            var mat = CreateOrLoadUrpMat(name, diff != null ? Color.Lerp(tint, tint * 1.45f, 0.35f) : tint, 0.08f, false, diff);
+            if (diff != null) mat.SetTextureScale("_BaseMap", tiling);
+            if (norm != null)
+            {
+                mat.SetTexture("_BumpMap", norm);
+                mat.SetTextureScale("_BumpMap", tiling);
+                mat.SetFloat("_BumpScale", 0.45f);
+                mat.EnableKeyword("_NORMALMAP");
+            }
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material CreateOrLoadMetallicMat(string name, Color color, float metallic, float smoothness, bool emission = false)
+        {
+            var mat = CreateOrLoadUrpMat(name, color, smoothness, emission);
+            mat.SetFloat("_Metallic", metallic);
+            mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static TMP_FontAsset CreateOrLoadVietnameseTmpFont(string ttfPath, string assetPath)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(assetPath);
+            if (existing != null && existing.HasCharacter('Ơ') && existing.HasCharacter('Ư') && existing.HasCharacter('Đ'))
+            {
+                EnsureTmpFallback(existing);
+                return existing;
+            }
+
+            var importer = AssetImporter.GetAtPath(ttfPath) as TrueTypeFontImporter;
+            if (importer == null)
+            {
+                Debug.LogWarning($"[StrikeEleven] Missing Vietnamese font at {ttfPath}, falling back to LiberationSans SDF.");
+                return Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+            }
+
+            bool dirty = false;
+            if (!importer.includeFontData) { importer.includeFontData = true; dirty = true; }
+            if (dirty) importer.SaveAndReimport();
+
+            Font sourceFont = AssetDatabase.LoadAssetAtPath<Font>(ttfPath);
+            if (sourceFont == null)
+            {
+                return Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+            }
+
+            if (existing != null)
+            {
+                AssetDatabase.DeleteAsset(assetPath);
+            }
+
+            TMP_FontAsset fontAsset = TMP_FontAsset.CreateFontAsset(
+                sourceFont, 48, 5, GlyphRenderMode.SDFAA, 2048, 2048, AtlasPopulationMode.Dynamic, enableMultiAtlasSupport: true);
+            if (fontAsset == null)
+            {
+                return Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+            }
+
+            fontAsset.name = "BeVietnamPro_VI_SDF";
+            fontAsset.TryAddCharacters(VietnameseStrings.FullVietnameseCharset, out string missing);
+            if (!string.IsNullOrEmpty(missing))
+            {
+                Debug.LogWarning($"[StrikeEleven] Missing glyphs in BeVietnamPro_VI_SDF: '{missing}'");
+            }
+
+            AssetDatabase.CreateAsset(fontAsset, assetPath);
+            if (fontAsset.material != null)
+            {
+                fontAsset.material.name = fontAsset.name + " Material";
+                AssetDatabase.AddObjectToAsset(fontAsset.material, fontAsset);
+            }
+            if (fontAsset.atlasTextures != null)
+            {
+                for (int i = 0; i < fontAsset.atlasTextures.Length; i++)
+                {
+                    if (fontAsset.atlasTextures[i] != null)
+                    {
+                        fontAsset.atlasTextures[i].name = $"{fontAsset.name} Atlas {i}";
+                        AssetDatabase.AddObjectToAsset(fontAsset.atlasTextures[i], fontAsset);
+                    }
+                }
+            }
+            EditorUtility.SetDirty(fontAsset);
+            AssetDatabase.SaveAssets();
+            EnsureTmpFallback(fontAsset);
+            return fontAsset;
+        }
+
+        private static void EnsureTmpFallback(TMP_FontAsset viFont)
+        {
+            if (viFont == null || TMP_Settings.instance == null) return;
+            var fallbacks = TMP_Settings.fallbackFontAssets;
+            if (fallbacks == null) return;
+            if (!fallbacks.Contains(viFont))
+            {
+                fallbacks.Add(viFont);
+                EditorUtility.SetDirty(TMP_Settings.instance);
+            }
+        }
+
+        private static void BuildLightingAndVolume(VolumeProfile postProfile, Material skyboxMat)
         {
             var sunGo = new GameObject("SunLight");
             var sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = Palette.SunWarm;
-            sun.intensity = 1.25f;
+            sun.intensity = 1.32f;
             sun.shadows = LightShadows.Soft;
             sunGo.transform.rotation = Quaternion.Euler(46f, -32f, 0f);
 
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = Color.Lerp(Palette.FogCool, Palette.TurfLight, 0.25f);
+            if (skyboxMat != null)
+            {
+                RenderSettings.skybox = skyboxMat;
+                RenderSettings.ambientMode = AmbientMode.Skybox;
+                RenderSettings.ambientIntensity = 1.05f;
+            }
+            else
+            {
+                RenderSettings.ambientMode = AmbientMode.Flat;
+                RenderSettings.ambientLight = Color.Lerp(Palette.FogCool, Palette.TurfLight, 0.25f);
+            }
             RenderSettings.fog = true;
             RenderSettings.fogColor = Palette.FogCool;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 68f;
-            RenderSettings.fogEndDistance = 150f;
+            RenderSettings.fogStartDistance = 74f;
+            RenderSettings.fogEndDistance = 165f;
 
             var volumeGo = new GameObject("GlobalVolume");
             var volume = volumeGo.AddComponent<Volume>();
@@ -653,7 +843,8 @@ namespace StrikeEleven.Editor
 
         private static CrowdCelebrator BuildStadiumArena(
             PitchConfigSO pitch, Material standMat, Material roofMat, Material adMat, Material poleMat, Material lampMat,
-            Dictionary<string, Mesh> standMeshes, Dictionary<string, Mesh> towerMeshes)
+            Material skinMat, Material hairMat,
+            Dictionary<string, Mesh> standMeshes, Dictionary<string, Mesh> towerMeshes, Dictionary<string, Mesh> specMeshes)
         {
             var root = new GameObject("Stadium_Arena");
             var crowd = root.AddComponent<CrowdCelebrator>();
@@ -662,6 +853,19 @@ namespace StrikeEleven.Editor
             var matHomeSpec = CreateOrLoadUrpMat("Mat_HomeJersey", Palette.HomePrimary, 0.25f);
             var matAwaySpec = CreateOrLoadUrpMat("Mat_AwayJersey", Palette.AwayPrimary, 0.25f);
             var matGoldSpec = CreateOrLoadUrpMat("Mat_HomeGk", Palette.HomeGk, 0.25f);
+            var matPants = CreateOrLoadUrpMat("Mat_SpecPants", Palette.HudBorder, 0.15f);
+            matHomeSpec.enableInstancing = true;
+            matAwaySpec.enableInstancing = true;
+            matGoldSpec.enableInstancing = true;
+            skinMat.enableInstancing = true;
+            hairMat.enableInstancing = true;
+            matPants.enableInstancing = true;
+            EditorUtility.SetDirty(matHomeSpec);
+            EditorUtility.SetDirty(matAwaySpec);
+            EditorUtility.SetDirty(matGoldSpec);
+            EditorUtility.SetDirty(skinMat);
+            EditorUtility.SetDirty(hairMat);
+            EditorUtility.SetDirty(matPants);
 
             // Bien quang cao LED xung quanh san
             float adDistZ = pitch.HalfWidth + 3.0f;
@@ -673,8 +877,41 @@ namespace StrikeEleven.Editor
 
             Mesh standMesh = GetMesh(standMeshes, "StadiumStand_Canopy");
             Mesh towerMesh = GetMesh(towerMeshes, "FloodlightTower_3D");
+            Mesh sitMesh = GetMesh(specMeshes, "Spectator_Sit");
+            Mesh cheerMesh = GetMesh(specMeshes, "Spectator_Cheer");
+            Mesh scarfMesh = GetMesh(specMeshes, "Spectator_Scarf");
+            bool useInstancedFans = sitMesh != null && cheerMesh != null && scarfMesh != null;
+
+            var instPos = new List<Vector3>(512);
+            var instYaws = new List<float>(512);
+            var instVars = new List<byte>(512);
+            var instTeams = new List<byte>(512);
+            var instAzimuth = new List<float>(512);
+            var instPhase = new List<float>(512);
+
             float[] tierHeights = { 0.85f, 2.30f, 3.75f };
             float[] tierDepths = { -2.1f, 0f, 2.1f };
+            var rng = new System.Random(2026);
+
+            void AddFan(Vector3 pos, float yaw, byte teamBucket)
+            {
+                if (useInstancedFans)
+                {
+                    instPos.Add(pos);
+                    instYaws.Add(yaw);
+                    int roll = rng.Next(100);
+                    instVars.Add((byte)(roll < 42 ? 0 : (roll < 76 ? 1 : 2)));
+                    instTeams.Add(teamBucket);
+                    instAzimuth.Add(Mathf.Atan2(pos.z, pos.x));
+                    instPhase.Add((float)rng.NextDouble() * Mathf.PI * 2f);
+                }
+                else
+                {
+                    Material sm = teamBucket == 0 ? matHomeSpec : (teamBucket == 1 ? matAwaySpec : matGoldSpec);
+                    var sp = CreateDecorCube(root.transform, $"Spec_{spectators.Count}", pos + Vector3.up * 0.52f, new Vector3(0.75f, 1.04f, 0.65f), sm);
+                    spectators.Add(sp.transform);
+                }
+            }
 
             if (standMesh != null)
             {
@@ -686,22 +923,26 @@ namespace StrikeEleven.Editor
                         new Vector3(sx, 0f, zNorthCenter), Quaternion.Euler(0f, 180f, 0f), standMats);
                 }
 
+                // North main broadcast stand (2 dense rows per tier)
                 for (int tier = 0; tier < 3; tier++)
                 {
-                    float y = tierHeights[tier] + 0.52f;
+                    float y = tierHeights[tier];
                     float zSpec = zNorthCenter + tierDepths[tier];
-                    for (float x = -pitch.HalfLength + 1f; x <= pitch.HalfLength - 1f; x += 2.6f)
+                    for (float x = -pitch.HalfLength + 0.8f; x <= pitch.HalfLength - 0.8f; x += 1.25f)
                     {
-                        Material sm = ((Mathf.RoundToInt(x) + tier) % 3 == 0) ? matHomeSpec : (((Mathf.RoundToInt(x) + tier) % 3 == 1) ? matAwaySpec : matGoldSpec);
-                        var sp = CreateDecorCube(root.transform, $"Spec_N_{tier}_{x:F0}", new Vector3(x, y, zSpec), new Vector3(0.75f, 1.04f, 0.65f), sm);
-                        spectators.Add(sp.transform);
+                        byte bucket = x < -4f ? (byte)(rng.Next(5) == 0 ? 2 : 0)
+                            : x > 4f ? (byte)(rng.Next(5) == 0 ? 2 : 1)
+                            : (byte)(rng.Next(3));
+                        AddFan(new Vector3(x, y, zSpec + ((float)rng.NextDouble() - 0.5f) * 0.35f), 180f, bucket);
                     }
                 }
 
+                // West & East End stands
                 float xEndCenter = pitch.HalfLength + 10.5f;
                 foreach (float sx in new[] { -1f, 1f })
                 {
                     Quaternion endRot = Quaternion.Euler(0f, sx < 0f ? 90f : -90f, 0f);
+                    float yaw = sx < 0f ? 90f : -90f;
                     foreach (float sz in new[] { -8f, 8f })
                     {
                         AttachFbxMesh(root.transform, $"StandCanopy_End_{sx}_{sz:F0}", standMesh,
@@ -710,13 +951,12 @@ namespace StrikeEleven.Editor
 
                     for (int tier = 0; tier < 3; tier++)
                     {
-                        float y = tierHeights[tier] + 0.52f;
+                        float y = tierHeights[tier];
                         float xSpec = sx * (xEndCenter + tierDepths[tier]);
-                        for (float z = -pitch.HalfWidth + 1f; z <= pitch.HalfWidth - 1f; z += 3.0f)
+                        for (float z = -pitch.HalfWidth + 0.8f; z <= pitch.HalfWidth - 0.8f; z += 1.35f)
                         {
-                            Material sm = sx < 0f ? matHomeSpec : matAwaySpec;
-                            var sp = CreateDecorCube(root.transform, $"Spec_E_{sx}_{tier}_{z:F0}", new Vector3(xSpec, y, z), new Vector3(0.65f, 1.04f, 0.75f), sm);
-                            spectators.Add(sp.transform);
+                            byte bucket = sx < 0f ? (byte)(rng.Next(6) == 0 ? 2 : 0) : (byte)(rng.Next(6) == 0 ? 2 : 1);
+                            AddFan(new Vector3(xSpec + ((float)rng.NextDouble() - 0.5f) * 0.3f, y, z), yaw, bucket);
                         }
                     }
                 }
@@ -728,28 +968,14 @@ namespace StrikeEleven.Editor
                     float y = 0.8f + tier * 1.45f;
                     float zNorth = pitch.HalfWidth + 6.0f + tier * 2.1f;
                     CreateDecorCube(root.transform, $"Stand_North_T{tier}", new Vector3(0f, y * 0.5f, zNorth), new Vector3(pitch.HalfLength * 2f + 12f, y, 2.0f), standMat);
-                    for (float x = -pitch.HalfLength; x <= pitch.HalfLength; x += 2.6f)
+                    for (float x = -pitch.HalfLength; x <= pitch.HalfLength; x += 2.2f)
                     {
-                        Material sm = ((Mathf.RoundToInt(x) + tier) % 3 == 0) ? matHomeSpec : (((Mathf.RoundToInt(x) + tier) % 3 == 1) ? matAwaySpec : matGoldSpec);
-                        var sp = CreateDecorCube(root.transform, $"Spec_N_{tier}_{x:F0}", new Vector3(x, y + 0.55f, zNorth), new Vector3(0.75f, 1.05f, 0.65f), sm);
-                        spectators.Add(sp.transform);
-                    }
-
-                    float xOff = pitch.HalfLength + 8.0f + tier * 2.1f;
-                    foreach (float sx in new[] { -1f, 1f })
-                    {
-                        CreateDecorCube(root.transform, $"Stand_End_{sx}_T{tier}", new Vector3(sx * xOff, y * 0.5f, 0f), new Vector3(2.0f, y, pitch.HalfWidth * 2f + 10f), standMat);
-                        for (float z = -pitch.HalfWidth + 1f; z <= pitch.HalfWidth - 1f; z += 3.0f)
-                        {
-                            Material sm = sx < 0 ? matHomeSpec : matAwaySpec;
-                            var sp = CreateDecorCube(root.transform, $"Spec_E_{sx}_{tier}_{z:F0}", new Vector3(sx * xOff, y + 0.55f, z), new Vector3(0.65f, 1.05f, 0.75f), sm);
-                            spectators.Add(sp.transform);
-                        }
+                        AddFan(new Vector3(x, y, zNorth), 180f, (byte)((Mathf.RoundToInt(x) + tier) % 3));
                     }
                 }
             }
 
-            // 4 cot den pha san van dong 4 goc (Blender FloodlightTower_3D nham ve tam san)
+            // 4 cot den pha san van dong 4 goc
             float fx = pitch.HalfLength + 7.2f;
             float fz = pitch.HalfWidth + 6.2f;
             foreach (float sx in new[] { -1f, 1f })
@@ -771,7 +997,24 @@ namespace StrikeEleven.Editor
                 }
             }
 
-            crowd.RegisterSpectators(spectators);
+            if (useInstancedFans)
+            {
+                crowd.ConfigureInstancedCrowd(
+                    new[] { sitMesh, cheerMesh, scarfMesh },
+                    new[] { matHomeSpec, skinMat, matPants },
+                    new[] { matAwaySpec, skinMat, matPants },
+                    new[] { matGoldSpec, skinMat, hairMat },
+                    instPos.ToArray(),
+                    instYaws.ToArray(),
+                    instVars.ToArray(),
+                    instTeams.ToArray(),
+                    instAzimuth.ToArray(),
+                    instPhase.ToArray());
+            }
+            else
+            {
+                crowd.RegisterSpectators(spectators);
+            }
             return crowd;
         }
 
@@ -1014,11 +1257,27 @@ namespace StrikeEleven.Editor
             ballGo.layer = LayerMask.NameToLayer("Ball");
 
             var trail = ballGo.AddComponent<TrailRenderer>();
-            trail.time = 0.28f;
+            trail.time = 0.30f;
             trail.startWidth = 0.22f;
             trail.endWidth = 0.02f;
             trail.emitting = false;
-            trail.material = ballMesh != null ? ballWhiteMat : ballMat;
+            Shader trailShader = Shader.Find("Sprites/Default");
+            if (trailShader != null)
+            {
+                string trailMatPath = RootPath + "/Materials/Mat_BallTrail.mat";
+                var trailMat = AssetDatabase.LoadAssetAtPath<Material>(trailMatPath);
+                if (trailMat == null)
+                {
+                    trailMat = new Material(trailShader);
+                    AssetDatabase.CreateAsset(trailMat, trailMatPath);
+                }
+                EditorUtility.SetDirty(trailMat);
+                trail.material = trailMat;
+            }
+            else
+            {
+                trail.material = ballMesh != null ? ballWhiteMat : ballMat;
+            }
 
             var shadowGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             shadowGo.name = "Ball_ShadowBlob";
@@ -1035,7 +1294,7 @@ namespace StrikeEleven.Editor
         private static List<PlayerAgent> SpawnSquad(
             TeamSide side, TeamManager team, TeamManager opp, BallPhysics ball, PitchConfigSO pitch,
             BallPhysicsConfigSO ballCfg, PlayerStatsSO stats, Material skinMat, Material hairMat,
-            Material bootMat, Material visorMat, Material ringMat, Material runMat,
+            Material bootMat, Material visorMat, Material eyesMat, Material ringMat, Material runMat,
             Dictionary<string, Mesh> playerMeshes)
         {
             var root = new GameObject(side == TeamSide.Home ? "Squad_Home" : "Squad_Away");
@@ -1048,9 +1307,14 @@ namespace StrikeEleven.Editor
             Mesh headMesh = GetMesh(playerMeshes, "Mesh_Head");
             Mesh armLMesh = GetMesh(playerMeshes, "Mesh_ArmL");
             Mesh armRMesh = GetMesh(playerMeshes, "Mesh_ArmR");
+            Mesh foreLMesh = GetMesh(playerMeshes, "Mesh_ForearmL");
+            Mesh foreRMesh = GetMesh(playerMeshes, "Mesh_ForearmR");
             Mesh legLMesh = GetMesh(playerMeshes, "Mesh_LegL");
             Mesh legRMesh = GetMesh(playerMeshes, "Mesh_LegR");
+            Mesh shinLMesh = GetMesh(playerMeshes, "Mesh_ShinL");
+            Mesh shinRMesh = GetMesh(playerMeshes, "Mesh_ShinR");
             bool useFbxPlayer = torsoMesh != null && headMesh != null && armLMesh != null && armRMesh != null && legLMesh != null && legRMesh != null;
+            bool use14Joints = useFbxPlayer && foreLMesh != null && foreRMesh != null && shinLMesh != null && shinRMesh != null;
 
             var roles = new[] { PlayerRole.Goalkeeper, PlayerRole.Defender, PlayerRole.MidfielderLeft, PlayerRole.MidfielderRight, PlayerRole.Forward };
             var list = new List<PlayerAgent>(5);
@@ -1083,20 +1347,70 @@ namespace StrikeEleven.Editor
                 var visualRoot = new GameObject("VisualRoot").transform;
                 visualRoot.SetParent(go.transform, false);
 
+                float torsoY = use14Joints ? 1.00f : 1.05f;
                 var torsoPivot = new GameObject("TorsoPivot").transform;
                 torsoPivot.SetParent(visualRoot, false);
-                torsoPivot.localPosition = new Vector3(0f, 1.05f, 0f);
+                torsoPivot.localPosition = new Vector3(0f, torsoY, 0f);
 
                 var headPivot = new GameObject("HeadPivot").transform;
                 headPivot.SetParent(torsoPivot, false);
-                headPivot.localPosition = new Vector3(0f, 0.56f, 0f);
+                headPivot.localPosition = new Vector3(0f, use14Joints ? 0.44f : 0.56f, 0f);
 
                 Transform leftArm;
                 Transform rightArm;
+                Transform leftElbow = null;
+                Transform rightElbow = null;
                 Transform leftLeg;
                 Transform rightLeg;
+                Transform leftKnee = null;
+                Transform rightKnee = null;
 
-                if (useFbxPlayer)
+                if (use14Joints)
+                {
+                    AttachFbxMesh(torsoPivot, "TorsoMesh", torsoMesh, Vector3.zero, Quaternion.identity, new[] { bodyMat, stripeMat, shortsMat });
+                    AttachFbxMesh(headPivot, "HeadMesh", headMesh, Vector3.zero, Quaternion.identity, new[] { skinMat, hairMat, eyesMat });
+
+                    leftArm = new GameObject("LeftArmPivot").transform;
+                    leftArm.SetParent(torsoPivot, false);
+                    leftArm.localPosition = new Vector3(-0.255f, 0.32f, 0f);
+                    AttachFbxMesh(leftArm, "ArmLMesh", armLMesh, Vector3.zero, Quaternion.identity, new[] { bodyMat, skinMat });
+
+                    leftElbow = new GameObject("LeftElbowPivot").transform;
+                    leftElbow.SetParent(leftArm, false);
+                    leftElbow.localPosition = new Vector3(0f, -0.27f, 0f);
+                    AttachFbxMesh(leftElbow, "ForearmLMesh", foreLMesh, Vector3.zero, Quaternion.identity, new[] { handMat });
+
+                    rightArm = new GameObject("RightArmPivot").transform;
+                    rightArm.SetParent(torsoPivot, false);
+                    rightArm.localPosition = new Vector3(0.255f, 0.32f, 0f);
+                    AttachFbxMesh(rightArm, "ArmRMesh", armRMesh, Vector3.zero, Quaternion.identity, new[] { bodyMat, skinMat });
+
+                    rightElbow = new GameObject("RightElbowPivot").transform;
+                    rightElbow.SetParent(rightArm, false);
+                    rightElbow.localPosition = new Vector3(0f, -0.27f, 0f);
+                    AttachFbxMesh(rightElbow, "ForearmRMesh", foreRMesh, Vector3.zero, Quaternion.identity, new[] { handMat });
+
+                    leftLeg = new GameObject("LeftLegPivot").transform;
+                    leftLeg.SetParent(visualRoot, false);
+                    leftLeg.localPosition = new Vector3(-0.125f, 0.84f, 0f);
+                    AttachFbxMesh(leftLeg, "LegLMesh", legLMesh, Vector3.zero, Quaternion.identity, new[] { shortsMat, skinMat });
+
+                    leftKnee = new GameObject("LeftKneePivot").transform;
+                    leftKnee.SetParent(leftLeg, false);
+                    leftKnee.localPosition = new Vector3(0f, -0.40f, 0f);
+                    AttachFbxMesh(leftKnee, "ShinLMesh", shinLMesh, Vector3.zero, Quaternion.identity, new[] { bodyMat, bootMat, stripeMat });
+
+                    rightLeg = new GameObject("RightLegPivot").transform;
+                    rightLeg.SetParent(visualRoot, false);
+                    rightLeg.localPosition = new Vector3(0.125f, 0.84f, 0f);
+                    AttachFbxMesh(rightLeg, "LegRMesh", legRMesh, Vector3.zero, Quaternion.identity, new[] { shortsMat, skinMat });
+
+                    rightKnee = new GameObject("RightKneePivot").transform;
+                    rightKnee.SetParent(rightLeg, false);
+                    rightKnee.localPosition = new Vector3(0f, -0.40f, 0f);
+                    AttachFbxMesh(rightKnee, "ShinRMesh", shinRMesh, Vector3.zero, Quaternion.identity, new[] { bodyMat, bootMat, stripeMat });
+                }
+                else if (useFbxPlayer)
                 {
                     AttachFbxMesh(torsoPivot, "TorsoMesh", torsoMesh, Vector3.zero, Quaternion.identity, new[] { bodyMat, stripeMat, shortsMat });
                     AttachFbxMesh(headPivot, "HeadMesh", headMesh, Vector3.zero, Quaternion.identity, new[] { skinMat, hairMat, visorMat });
@@ -1138,7 +1452,7 @@ namespace StrikeEleven.Editor
                     rightLeg = BuildLimbPivot(visualRoot, "RightLegPivot", new Vector3(0.15f, 0.52f, 0f), new Vector3(0.18f, 0.46f, 0.18f), skinMat, new Vector3(0f, -0.44f, 0.05f), bootMat, 0.20f);
                 }
 
-                anim.Configure(agent, torsoPivot, headPivot, leftArm, rightArm, leftLeg, rightLeg);
+                anim.Configure(agent, torsoPivot, headPivot, leftArm, rightArm, leftElbow, rightElbow, leftLeg, rightLeg, leftKnee, rightKnee, torsoY);
 
                 var ring = CreateVisualPart(go.transform, "ActiveRing", PrimitiveType.Cylinder, new Vector3(0f, 0.03f, 0f), new Vector3(1.55f, 0.02f, 1.55f), ringMat);
                 ring.SetActive(false);
@@ -1176,13 +1490,13 @@ namespace StrikeEleven.Editor
             return go;
         }
 
-        private static void BuildBroadcastCamera(Transform ballTransform, TeamManager homeTeam, PitchConfigSO pitch)
+        private static CinemachineCamera BuildBroadcastCamera(Transform ballTransform, TeamManager homeTeam, PitchConfigSO pitch, bool useSkybox)
         {
             var mainCamGo = new GameObject("Main Camera");
             mainCamGo.tag = "MainCamera";
             var cam = mainCamGo.AddComponent<Camera>();
             cam.fieldOfView = 34f;
-            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.clearFlags = useSkybox ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
             cam.backgroundColor = Palette.SkyHorizon;
             var urpCamData = mainCamGo.AddComponent<UniversalAdditionalCameraData>();
             urpCamData.renderPostProcessing = true;
@@ -1194,6 +1508,7 @@ namespace StrikeEleven.Editor
 
             var vcamGo = new GameObject("CM_BroadcastCamera");
             var vcam = vcamGo.AddComponent<CinemachineCamera>();
+            vcam.Priority = 10;
             vcam.Lens.FieldOfView = 34f;
             vcam.Target.TrackingTarget = proxy.transform;
             vcam.Target.LookAtTarget = proxy.transform;
@@ -1209,9 +1524,97 @@ namespace StrikeEleven.Editor
 
             mainCamGo.transform.position = proxy.transform.position + follow.FollowOffset;
             mainCamGo.transform.LookAt(proxy.transform.position);
+            return vcam;
         }
 
-        private static MatchHUD BuildHud(MatchManager mm, BallPhysics ball, TeamManager home, TeamManager away, PitchConfigSO pitch, Sprite fillSprite)
+        private static TrophyCeremonyController BuildTrophyCeremony(
+            Transform systemsRoot,
+            Dictionary<string, Mesh> trophyMeshes,
+            Dictionary<string, Mesh> podiumMeshes,
+            Material matGold,
+            Material matMarble,
+            Material matStage,
+            Material matBannerBlue,
+            Material matConfetti)
+        {
+            var ceremonyGo = new GameObject("TrophyCeremonyController");
+            ceremonyGo.transform.SetParent(systemsRoot, false);
+            var controller = ceremonyGo.AddComponent<TrophyCeremonyController>();
+
+            var podiumGo = new GameObject("ChampionPodium");
+            podiumGo.transform.SetParent(ceremonyGo.transform, false);
+            Mesh podiumMesh = GetMesh(podiumMeshes, "Mesh_Podium");
+            if (podiumMesh != null)
+            {
+                AttachFbxMesh(podiumGo.transform, "PodiumVisual", podiumMesh, Vector3.zero, Quaternion.identity, new[] { matStage, matGold, matBannerBlue });
+            }
+            else
+            {
+                CreateDecorCube(podiumGo.transform, "PodiumFallback", new Vector3(0f, 0.26f, 0f), new Vector3(5.6f, 0.52f, 2.4f), matStage);
+            }
+
+            // 4 corner stage firework bursts attached under podium so they fire around champions
+            var fireworks = new ParticleSystem[4];
+            Vector3[] pyroPos =
+            {
+                new Vector3(-3.4f, 0.2f, -1.6f),
+                new Vector3( 3.4f, 0.2f, -1.6f),
+                new Vector3(-3.4f, 0.2f,  1.2f),
+                new Vector3( 3.4f, 0.2f,  1.2f)
+            };
+            for (int i = 0; i < 4; i++)
+            {
+                var fwGo = new GameObject($"CeremonyFirework_{i}");
+                fwGo.transform.SetParent(podiumGo.transform, false);
+                fwGo.transform.localPosition = pyroPos[i];
+                fwGo.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                var ps = fwGo.AddComponent<ParticleSystem>();
+                var main = ps.main;
+                main.playOnAwake = false;
+                main.loop = false;
+                main.duration = 1.6f;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(1.1f, 2.2f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(7f, 14f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.16f, 0.36f);
+                main.startColor = new ParticleSystem.MinMaxGradient(Palette.AccentGold, i % 2 == 0 ? Palette.ActiveRing : Palette.AwayPrimary);
+                main.gravityModifier = 0.65f;
+                var emission = ps.emission;
+                emission.rateOverTime = 0f;
+                emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 60), new ParticleSystem.Burst(0.55f, 45) });
+                var shape = ps.shape;
+                shape.shapeType = ParticleSystemShapeType.Cone;
+                shape.angle = 26f;
+                shape.radius = 0.25f;
+                fwGo.GetComponent<ParticleSystemRenderer>().sharedMaterial = matConfetti;
+                fireworks[i] = ps;
+            }
+
+            var trophyGo = new GameObject("ChampionshipTrophy");
+            trophyGo.transform.SetParent(ceremonyGo.transform, false);
+            Mesh trophyMesh = GetMesh(trophyMeshes, "Mesh_Trophy");
+            if (trophyMesh != null)
+            {
+                AttachFbxMesh(trophyGo.transform, "TrophyVisual", trophyMesh, Vector3.zero, Quaternion.identity, new[] { matGold, matMarble });
+            }
+            else
+            {
+                CreateVisualPart(trophyGo.transform, "TrophyFallback", PrimitiveType.Cylinder, new Vector3(0f, 0.3f, 0f), new Vector3(0.3f, 0.6f, 0.3f), matGold);
+            }
+
+            var cerCamGo = new GameObject("CM_CeremonyCamera");
+            var cerCam = cerCamGo.AddComponent<CinemachineCamera>();
+            cerCam.Priority = 0;
+            cerCam.Lens.FieldOfView = 38f;
+            cerCamGo.transform.position = new Vector3(0f, 2.5f, -8.5f);
+            cerCamGo.transform.LookAt(new Vector3(0f, 1.55f, 0f));
+
+            controller.Configure(podiumGo, trophyGo.transform, cerCam, fireworks);
+            EditorUtility.SetDirty(controller);
+            EditorUtility.SetDirty(cerCam);
+            return controller;
+        }
+
+        private static MatchHUD BuildHud(MatchManager mm, BallPhysics ball, TeamManager home, TeamManager away, PitchConfigSO pitch, Sprite fillSprite, TMP_FontAsset font)
         {
             var canvasGo = new GameObject("MatchHUD_Canvas");
             var canvas = canvasGo.AddComponent<Canvas>();
@@ -1222,7 +1625,7 @@ namespace StrikeEleven.Editor
             canvasGo.AddComponent<GraphicRaycaster>();
             var hud = canvasGo.AddComponent<MatchHUD>();
 
-            TMP_FontAsset font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+            if (font == null) font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
 
             var gameplayHudRoot = new GameObject("GameplayHudRoot", typeof(RectTransform));
             gameplayHudRoot.transform.SetParent(canvasGo.transform, false);
@@ -1232,18 +1635,18 @@ namespace StrikeEleven.Editor
             ghrRt.offsetMin = Vector2.zero;
             ghrRt.offsetMax = Vector2.zero;
 
-            var topBar = CreatePanel(gameplayHudRoot.transform, "TopScoreboard", new Vector2(0.5f, 1f), new Vector2(0f, -52f), new Vector2(480f, 80f), Palette.HudPanel);
-            var scoreTxt = CreateText(topBar.transform, "ScoreText", "BLUE  0 - 0  RED", 30, Palette.HudText, new Vector2(0f, 12f), new Vector2(440f, 40f), font);
+            var topBar = CreatePanel(gameplayHudRoot.transform, "TopScoreboard", new Vector2(0.5f, 1f), new Vector2(0f, -52f), new Vector2(560f, 84f), Palette.HudPanel);
+            var scoreTxt = CreateText(topBar.transform, "ScoreText", VietnameseStrings.FormatScore(0, 0), 28, Palette.HudText, new Vector2(0f, 14f), new Vector2(520f, 40f), font);
             var clockTxt = CreateText(topBar.transform, "ClockText", "03:00", 22, Palette.AccentGold, new Vector2(0f, -20f), new Vector2(200f, 30f), font);
 
             var stBg = CreatePanel(gameplayHudRoot.transform, "StaminaBarBg", new Vector2(0f, 0f), new Vector2(180f, 48f), new Vector2(280f, 24f), Palette.HudPanel);
             var stFill = CreateFillBar(stBg.transform, "StaminaFill", fillSprite, Palette.ActiveRing);
-            var stLabel = CreateText(gameplayHudRoot.transform, "StaminaLabel", "STAMINA", 16, Palette.HudText, new Vector2(100f, 74f), new Vector2(120f, 22f), font);
+            var stLabel = CreateText(gameplayHudRoot.transform, "StaminaLabel", VietnameseStrings.StaminaLabel, 16, Palette.HudText, new Vector2(100f, 74f), new Vector2(160f, 22f), font);
             stLabel.rectTransform.anchorMin = Vector2.zero;
             stLabel.rectTransform.anchorMax = Vector2.zero;
 
-            var hintBg = CreatePanel(gameplayHudRoot.transform, "ControlsHint", new Vector2(1f, 0f), new Vector2(-280f, 48f), new Vector2(520f, 54f), Palette.HudPanel);
-            var hintText = CreateText(hintBg.transform, "HintText", "Arrows Move | E Sprint | C Jockey | Q Switch/Run | Q+W Loft | A Lob | S Pass | W Through | D Shoot | Z+D Finesse | ESC Pause", 12, Palette.HudText, Vector2.zero, new Vector2(500f, 46f), font);
+            var hintBg = CreatePanel(gameplayHudRoot.transform, "ControlsHint", new Vector2(1f, 0f), new Vector2(-340f, 48f), new Vector2(640f, 56f), Palette.HudPanel);
+            var hintText = CreateText(hintBg.transform, "HintText", VietnameseStrings.GetContextualHint(true, false, false), 14, Palette.HudText, Vector2.zero, new Vector2(616f, 48f), font);
 
             // Minimap Radar (bottom center)
             var radarBg = CreatePanel(gameplayHudRoot.transform, "RadarPanel", new Vector2(0.5f, 0f), new Vector2(0f, 88f), new Vector2(240f, 150f), Palette.HudPanel);
@@ -1262,68 +1665,91 @@ namespace StrikeEleven.Editor
             radarHud.Configure(radarPitch, ball, home, away, pitch, ballDot, homeDots, awayDots, activeDot);
             EditorUtility.SetDirty(radarHud);
 
-            var pwBg = CreatePanel(gameplayHudRoot.transform, "PowerBarBg", new Vector2(0.5f, 0f), new Vector2(0f, 182f), new Vector2(340f, 26f), Palette.HudPanel);
+            var pwBg = CreatePanel(gameplayHudRoot.transform, "PowerBarBg", new Vector2(0.5f, 0f), new Vector2(0f, 182f), new Vector2(360f, 26f), Palette.HudPanel);
             var pwFill = CreateFillBar(pwBg.transform, "PowerFill", fillSprite, Palette.PowerLow);
+            var powerSkillLabel = CreateText(pwBg.transform, "PowerSkillLabel", "", 15, Palette.HudText, new Vector2(0f, 26f), new Vector2(340f, 24f), font);
+            powerSkillLabel.gameObject.SetActive(false);
             pwBg.SetActive(false);
 
-            var overheadBg = CreatePanel(gameplayHudRoot.transform, "OverheadPowerBar", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(78f, 11f), Palette.HudPanel);
+            var overheadBg = CreatePanel(gameplayHudRoot.transform, "OverheadPowerBar", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(84f, 12f), Palette.HudPanel);
             var overheadFill = CreateFillBar(overheadBg.transform, "OverheadPowerFill", fillSprite, Palette.PowerLow);
             overheadBg.SetActive(false);
 
-            var finesse = CreateText(gameplayHudRoot.transform, "FinesseBadge", "FINESSE [Z]", 20, Palette.AccentGold, new Vector2(0f, -330f), new Vector2(240f, 32f), font);
+            var finesse = CreateText(gameplayHudRoot.transform, "FinesseBadge", VietnameseStrings.SkillFinesse, 20, Palette.AccentGold, new Vector2(0f, -310f), new Vector2(340f, 34f), font);
             finesse.gameObject.SetActive(false);
 
-            var countdown = CreateText(canvasGo.transform, "CountdownText", "3", 88, Palette.AccentGold, Vector2.zero, new Vector2(520f, 130f), font);
+            var countdown = CreateText(canvasGo.transform, "CountdownText", "3", 84, Palette.AccentGold, Vector2.zero, new Vector2(680f, 130f), font);
             countdown.gameObject.SetActive(false);
 
-            var replayBadge = CreatePanel(canvasGo.transform, "ReplayBadge", new Vector2(0.5f, 1f), new Vector2(0f, -120f), new Vector2(340f, 40f), Palette.AwayPrimary);
-            CreateText(replayBadge.transform, "Label", "REPLAY  [SPACE TO SKIP]", 18, Palette.HudText, Vector2.zero, new Vector2(320f, 34f), font);
+            var replayBadge = CreatePanel(canvasGo.transform, "ReplayBadge", new Vector2(0.5f, 1f), new Vector2(0f, -124f), new Vector2(400f, 42f), Palette.AwayPrimary);
+            CreateText(replayBadge.transform, "Label", VietnameseStrings.ReplayBadge, 18, Palette.HudText, Vector2.zero, new Vector2(380f, 34f), font);
             replayBadge.SetActive(false);
 
-            var goalRoot = CreatePanel(canvasGo.transform, "GoalBanner", new Vector2(0.5f, 0.5f), new Vector2(0f, 120f), new Vector2(780f, 124f), Palette.HudPanel).GetComponent<RectTransform>();
-            var goalTxt = CreateText(goalRoot, "GoalText", "GOAL!", 56, Palette.AccentGold, Vector2.zero, new Vector2(740f, 100f), font);
+            var goalRoot = CreatePanel(canvasGo.transform, "GoalBanner", new Vector2(0.5f, 0.5f), new Vector2(0f, 120f), new Vector2(920f, 128f), Palette.HudPanel).GetComponent<RectTransform>();
+            var goalTxt = CreateText(goalRoot, "GoalText", VietnameseStrings.GoalHome, 46, Palette.AccentGold, Vector2.zero, new Vector2(880f, 102f), font);
             goalRoot.gameObject.SetActive(false);
 
-            var ftPanel = CreatePanel(canvasGo.transform, "FullTimePanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(620f, 360f), Palette.HudPanel);
-            var ftScore = CreateText(ftPanel.transform, "FullTimeScore", "FULL TIME", 42, Palette.HudText, new Vector2(0f, 75f), new Vector2(560f, 110f), font);
-            var ftStats = CreateText(ftPanel.transform, "FullTimeStats", "Shots: 0 - 0", 24, Palette.ActiveRing, new Vector2(0f, -8f), new Vector2(460f, 40f), font);
-            var rematchBtn = CreateButton(ftPanel.transform, "RematchButton", "REMATCH", new Vector2(-135f, -95f), new Vector2(230f, 60f), Palette.HomePrimary, 24, font);
-            var ftMainMenuBtn = CreateButton(ftPanel.transform, "FullTimeMainMenuButton", "MAIN MENU", new Vector2(135f, -95f), new Vector2(230f, 60f), Palette.AwayPrimary, 22, font);
+            var ceremonyBanner = CreatePanel(canvasGo.transform, "CeremonyBanner", new Vector2(0.5f, 0f), new Vector2(0f, 92f), new Vector2(1080f, 118f), Palette.HudPanel);
+            var ceremonyTxt = CreateText(ceremonyBanner.transform, "CeremonyBannerText", VietnameseStrings.ChampionHome, 34, Palette.AccentGold, Vector2.zero, new Vector2(1040f, 104f), font);
+            ceremonyBanner.SetActive(false);
+
+            var ftPanel = CreatePanel(canvasGo.transform, "FullTimePanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720f, 390f), Palette.HudPanel);
+            var ftScore = CreateText(ftPanel.transform, "FullTimeScore", "KẾT THÚC", 36, Palette.HudText, new Vector2(0f, 84f), new Vector2(680f, 120f), font);
+            var ftStats = CreateText(ftPanel.transform, "FullTimeStats", "Cú sút: 0 - 0", 22, Palette.ActiveRing, new Vector2(0f, -6f), new Vector2(560f, 40f), font);
+            var rematchBtn = CreateButton(ftPanel.transform, "RematchButton", VietnameseStrings.Rematch, new Vector2(-150f, -104f), new Vector2(260f, 60f), Palette.HomePrimary, 22, font);
+            var ftMainMenuBtn = CreateButton(ftPanel.transform, "FullTimeMainMenuButton", VietnameseStrings.MainMenu, new Vector2(150f, -104f), new Vector2(260f, 60f), Palette.AwayPrimary, 20, font);
             ftPanel.SetActive(false);
 
-            // Title Menu Overlay
-            var titlePanel = CreatePanel(canvasGo.transform, "TitleMenuPanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760f, 540f), Palette.HudPanel);
-            CreateText(titlePanel.transform, "GameTitle", "STRIKE ELEVEN ONLINE", 48, Palette.AccentGold, new Vector2(0f, 190f), new Vector2(700f, 70f), font);
-            var careerTxt = CreateText(titlePanel.transform, "CareerStatsText", "Career: 0W - 0D - 0L | Goals: 0:0", 22, Palette.ActiveRing, new Vector2(0f, 130f), new Vector2(640f, 36f), font);
-            var playBtn = CreateButton(titlePanel.transform, "PlayVsAiButton", "PLAY VS AI (5v5)", new Vector2(0f, 55f), new Vector2(360f, 60f), Palette.HomePrimary, 26, font);
-            var onlineBtn = CreateButton(titlePanel.transform, "Online1v1Button", "ONLINE 1v1 (HOST / JOIN)", new Vector2(0f, -18f), new Vector2(360f, 60f), Palette.AwayPrimary, 22, font);
-            var titleControlsBtn = CreateButton(titlePanel.transform, "TitleControlsButton", "CONTROLS: ARROWS", new Vector2(0f, -88f), new Vector2(360f, 48f), Palette.HudBorder, 19, font);
-            var titleMuteBtn = CreateButton(titlePanel.transform, "TitleMuteButton", "SOUND: ON", new Vector2(-95f, -152f), new Vector2(170f, 48f), Palette.HudBorder, 19, font);
-            var quitBtn = CreateButton(titlePanel.transform, "QuitButton", "QUIT", new Vector2(95f, -152f), new Vector2(170f, 48f), Palette.HudBorder, 19, font);
+            // Title Menu Overlay (Vietnamese)
+            var titlePanel = CreatePanel(canvasGo.transform, "TitleMenuPanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 610f), Palette.HudPanel);
+            CreateText(titlePanel.transform, "GameTitle", VietnameseStrings.GameTitle, 46, Palette.AccentGold, new Vector2(0f, 228f), new Vector2(760f, 68f), font);
+            var careerTxt = CreateText(titlePanel.transform, "CareerStatsText", VietnameseStrings.FormatCareer(null), 20, Palette.ActiveRing, new Vector2(0f, 168f), new Vector2(740f, 36f), font);
+            var playBtn = CreateButton(titlePanel.transform, "PlayVsAiButton", VietnameseStrings.PlayVsAi, new Vector2(0f, 96f), new Vector2(420f, 58f), Palette.HomePrimary, 24, font);
+            var onlineBtn = CreateButton(titlePanel.transform, "Online1v1Button", VietnameseStrings.OpenOnline, new Vector2(0f, 24f), new Vector2(420f, 58f), Palette.AwayPrimary, 22, font);
+            var titleGuideBtn = CreateButton(titlePanel.transform, "TitleGuideButton", VietnameseStrings.GuideButton, new Vector2(0f, -46f), new Vector2(420f, 52f), Palette.AccentGold, 20, font);
+            titleGuideBtn.GetComponentInChildren<TextMeshProUGUI>().color = Palette.DarkHair;
+            var titleControlsBtn = CreateButton(titlePanel.transform, "TitleControlsButton", VietnameseStrings.ControlsArrows, new Vector2(0f, -112f), new Vector2(420f, 48f), Palette.HudBorder, 18, font);
+            var titleMuteBtn = CreateButton(titlePanel.transform, "TitleMuteButton", VietnameseStrings.SoundOn, new Vector2(-110f, -176f), new Vector2(200f, 48f), Palette.HudBorder, 18, font);
+            var quitBtn = CreateButton(titlePanel.transform, "QuitButton", VietnameseStrings.Quit, new Vector2(110f, -176f), new Vector2(200f, 48f), Palette.HudBorder, 18, font);
 
-            // Online Sub-panel
-            var onlinePanel = CreatePanel(titlePanel.transform, "OnlinePanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(660f, 420f), Palette.HudPanel);
-            CreateText(onlinePanel.transform, "OnlineTitle", "ONLINE 1v1 (LISTEN SERVER)", 30, Palette.AccentGold, new Vector2(0f, 145f), new Vector2(600f, 44f), font);
-            var hostBtn = CreateButton(onlinePanel.transform, "HostButton", "HOST MATCH (PORT 7777)", new Vector2(0f, 72f), new Vector2(380f, 56f), Palette.HomePrimary, 22, font);
-            var ipInput = CreateInputField(onlinePanel.transform, "JoinIpInput", "127.0.0.1", new Vector2(0f, -4f), new Vector2(380f, 50f), font);
-            var joinBtn = CreateButton(onlinePanel.transform, "JoinButton", "JOIN MATCH", new Vector2(0f, -72f), new Vector2(380f, 56f), Palette.AwayPrimary, 22, font);
-            var onlineStatus = CreateText(onlinePanel.transform, "OnlineStatusText", "Ready (Port 7777)", 18, Palette.ActiveRing, new Vector2(0f, -125f), new Vector2(560f, 30f), font);
-            var backBtn = CreateButton(onlinePanel.transform, "OnlineBackButton", "BACK", new Vector2(0f, -168f), new Vector2(200f, 44f), Palette.HudBorder, 18, font);
+            // Online Sub-panel (Vietnamese)
+            var onlinePanel = CreatePanel(titlePanel.transform, "OnlinePanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720f, 440f), Palette.HudPanel);
+            CreateText(onlinePanel.transform, "OnlineTitle", VietnameseStrings.OnlineTitle, 26, Palette.AccentGold, new Vector2(0f, 152f), new Vector2(680f, 44f), font);
+            var hostBtn = CreateButton(onlinePanel.transform, "HostButton", VietnameseStrings.HostButton, new Vector2(0f, 76f), new Vector2(420f, 56f), Palette.HomePrimary, 20, font);
+            var ipInput = CreateInputField(onlinePanel.transform, "JoinIpInput", "127.0.0.1", new Vector2(0f, 0f), new Vector2(420f, 50f), font);
+            var joinBtn = CreateButton(onlinePanel.transform, "JoinButton", VietnameseStrings.JoinButton, new Vector2(0f, -68f), new Vector2(420f, 56f), Palette.AwayPrimary, 21, font);
+            var onlineStatus = CreateText(onlinePanel.transform, "OnlineStatusText", VietnameseStrings.OnlineReady, 18, Palette.ActiveRing, new Vector2(0f, -124f), new Vector2(640f, 32f), font);
+            var backBtn = CreateButton(onlinePanel.transform, "OnlineBackButton", VietnameseStrings.BackButton, new Vector2(0f, -172f), new Vector2(220f, 44f), Palette.HudBorder, 18, font);
             onlinePanel.SetActive(false);
 
-            // Pause Overlay (with SFX & Crowd Volume Sliders)
-            var pausePanel = CreatePanel(canvasGo.transform, "PausePanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(480f, 540f), Palette.HudPanel);
-            CreateText(pausePanel.transform, "PauseTitle", "PAUSED", 38, Palette.AccentGold, new Vector2(0f, 220f), new Vector2(380f, 50f), font);
-            var resumeBtn = CreateButton(pausePanel.transform, "ResumeButton", "RESUME", new Vector2(0f, 152f), new Vector2(300f, 48f), Palette.HomePrimary, 22, font);
-            var pauseRematchBtn = CreateButton(pausePanel.transform, "PauseRematchButton", "REMATCH", new Vector2(0f, 94f), new Vector2(300f, 48f), Palette.HudBorder, 22, font);
-            var pauseControlsBtn = CreateButton(pausePanel.transform, "PauseControlsButton", "CONTROLS: ARROWS", new Vector2(0f, 38f), new Vector2(300f, 44f), Palette.HudBorder, 18, font);
-            var pauseMuteBtn = CreateButton(pausePanel.transform, "PauseMuteButton", "SOUND: ON", new Vector2(0f, -16f), new Vector2(300f, 44f), Palette.HudBorder, 18, font);
-            CreateText(pausePanel.transform, "SfxVolLabel", "SFX VOLUME", 15, Palette.HudText, new Vector2(0f, -62f), new Vector2(280f, 20f), font);
-            Slider sfxSlider = CreatePaletteSlider(pausePanel.transform, "PauseSfxSlider", new Vector2(0f, -88f), new Vector2(300f, 22f), fillSprite, Palette.ActiveRing);
-            CreateText(pausePanel.transform, "CrowdVolLabel", "CROWD VOLUME", 15, Palette.HudText, new Vector2(0f, -118f), new Vector2(280f, 20f), font);
-            Slider crowdSlider = CreatePaletteSlider(pausePanel.transform, "PauseCrowdSlider", new Vector2(0f, -144f), new Vector2(300f, 22f), fillSprite, Palette.AccentGold);
-            var mainMenuBtn = CreateButton(pausePanel.transform, "MainMenuButton", "MAIN MENU", new Vector2(0f, -205f), new Vector2(300f, 48f), Palette.AwayPrimary, 19, font);
+            // Pause Overlay (Vietnamese + Guide + Volume Sliders)
+            var pausePanel = CreatePanel(canvasGo.transform, "PausePanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520f, 600f), Palette.HudPanel);
+            CreateText(pausePanel.transform, "PauseTitle", VietnameseStrings.PauseTitle, 36, Palette.AccentGold, new Vector2(0f, 250f), new Vector2(420f, 48f), font);
+            var resumeBtn = CreateButton(pausePanel.transform, "ResumeButton", VietnameseStrings.Resume, new Vector2(0f, 184f), new Vector2(360f, 46f), Palette.HomePrimary, 20, font);
+            var pauseRematchBtn = CreateButton(pausePanel.transform, "PauseRematchButton", VietnameseStrings.Rematch, new Vector2(0f, 128f), new Vector2(360f, 46f), Palette.HudBorder, 20, font);
+            var pauseGuideBtn = CreateButton(pausePanel.transform, "PauseGuideButton", VietnameseStrings.GuideButton, new Vector2(0f, 72f), new Vector2(360f, 44f), Palette.AccentGold, 18, font);
+            pauseGuideBtn.GetComponentInChildren<TextMeshProUGUI>().color = Palette.DarkHair;
+            var pauseControlsBtn = CreateButton(pausePanel.transform, "PauseControlsButton", VietnameseStrings.ControlsArrows, new Vector2(0f, 18f), new Vector2(360f, 44f), Palette.HudBorder, 17, font);
+            var pauseMuteBtn = CreateButton(pausePanel.transform, "PauseMuteButton", VietnameseStrings.SoundOn, new Vector2(0f, -34f), new Vector2(360f, 42f), Palette.HudBorder, 17, font);
+            CreateText(pausePanel.transform, "SfxVolLabel", VietnameseStrings.SfxVolumeLabel, 15, Palette.HudText, new Vector2(0f, -76f), new Vector2(340f, 22f), font);
+            Slider sfxSlider = CreatePaletteSlider(pausePanel.transform, "PauseSfxSlider", new Vector2(0f, -102f), new Vector2(340f, 22f), fillSprite, Palette.ActiveRing);
+            CreateText(pausePanel.transform, "CrowdVolLabel", VietnameseStrings.CrowdVolumeLabel, 15, Palette.HudText, new Vector2(0f, -134f), new Vector2(340f, 22f), font);
+            Slider crowdSlider = CreatePaletteSlider(pausePanel.transform, "PauseCrowdSlider", new Vector2(0f, -160f), new Vector2(340f, 22f), fillSprite, Palette.AccentGold);
+            var mainMenuBtn = CreateButton(pausePanel.transform, "MainMenuButton", VietnameseStrings.MainMenu, new Vector2(0f, -228f), new Vector2(360f, 48f), Palette.AwayPrimary, 18, font);
             pausePanel.SetActive(false);
+
+            // 3-Column Vietnamese Controls Guide Modal
+            var guidePanel = CreatePanel(canvasGo.transform, "ControlsGuidePanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1260f, 560f), Palette.HudPanel);
+            CreateText(guidePanel.transform, "GuideTitle", VietnameseStrings.GuideButton, 34, Palette.AccentGold, new Vector2(0f, 228f), new Vector2(720f, 48f), font);
+            VietnameseStrings.GetGuideColumns(false, out string g1, out string g2, out string g3);
+            var col1 = CreateText(guidePanel.transform, "GuideCol1", g1, 18, Palette.HudText, new Vector2(-400f, 22f), new Vector2(380f, 340f), font);
+            var col2 = CreateText(guidePanel.transform, "GuideCol2", g2, 18, Palette.HudText, new Vector2(0f, 22f), new Vector2(380f, 340f), font);
+            var col3 = CreateText(guidePanel.transform, "GuideCol3", g3, 18, Palette.HudText, new Vector2(400f, 22f), new Vector2(380f, 340f), font);
+            col1.alignment = TextAlignmentOptions.TopLeft;
+            col2.alignment = TextAlignmentOptions.TopLeft;
+            col3.alignment = TextAlignmentOptions.TopLeft;
+            var guideCloseBtn = CreateButton(guidePanel.transform, "GuideCloseButton", VietnameseStrings.BackButton, new Vector2(0f, -214f), new Vector2(260f, 52f), Palette.HomePrimary, 20, font);
+            guidePanel.SetActive(false);
 
             // Screen Fade Overlay (unscaled transition)
             var fadeGo = CreatePanel(canvasGo.transform, "ScreenFadeOverlay", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, Palette.HudPanel);
@@ -1353,6 +1779,7 @@ namespace StrikeEleven.Editor
                 pauseControlsBtn,
                 pauseControlsBtn.GetComponentInChildren<TextMeshProUGUI>());
             hud.WireAuditShell(gameplayHudRoot, ftMainMenuBtn, sfxSlider, crowdSlider, fadeGroup);
+            hud.WirePhase10Extras(titleGuideBtn, pauseGuideBtn, guidePanel, guideCloseBtn, col1, col2, col3, powerSkillLabel, ceremonyBanner, ceremonyTxt);
             return hud;
         }
 

@@ -13,6 +13,7 @@ namespace StrikeEleven.Core
         public int Draws;
         public int GoalsFor;
         public int GoalsAgainst;
+        public int TrophiesWon;
         public bool AudioMuted;
         public bool UseWasdControls;
         public int SettingsVersion = 1;
@@ -31,7 +32,11 @@ namespace StrikeEleven.Core
             data.GoalsFor += Mathf.Max(0, homeScore);
             data.GoalsAgainst += Mathf.Max(0, awayScore);
 
-            if (homeScore > awayScore) data.Wins++;
+            if (homeScore > awayScore)
+            {
+                data.Wins++;
+                data.TrophiesWon++;
+            }
             else if (homeScore < awayScore) data.Losses++;
             else data.Draws++;
         }
